@@ -229,6 +229,7 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_INSTANCE_LIST_GUARD",
     "LARP_RECORD_POOL",
     "LARP_NR_DIRECT_LEGACY",
+    "LARP_RAW_PAD_KEYS",
     // Input and prompts. Keep these exact so an unrelated new switch
     // still participates in the identity by default.
     "LARP_MOUSE_RAW_THREAD",
@@ -1095,7 +1096,7 @@ mod tests {
             "LARP_TABLE_REPLAY_CAPTURE", "LARP_TABLE_REPLAY_AFTER",
             "LARP_RR_FRESH_FRAMES", "LARP_PSO_BIND_TRACE_US", "LARP_PSO_PREBIND",
             "LARP_FRAME_RATE", "LARP_FRAME_CATCH_UP", "LARP_FLIP_REBASE", "LARP_PRESENT_MAX_INFLIGHT",
-            "LARP_MEM_LOG", "LARP_LOG_FILE",
+            "LARP_MEM_LOG", "LARP_RAW_PAD_KEYS", "LARP_LOG_FILE",
             "LARP_TRANSITION_RUNS", "LARP_COALESCE_LIST_BARRIERS",
             "LARP_SHARPENING", "LARP_SHARPENER", "LARP_SHARPEN_RCAS_TILE",
             "LARP_DLSS_PATH", "LARP_FSR_PATH", "LARP_XESS_PATH",

@@ -37,6 +37,7 @@ pub(crate) mod menumouse;
 pub mod mnk;
 pub mod playstation;
 mod ps5_trigger;
+mod rawpad;
 pub(crate) mod sticks;
 mod taps;
 mod touchpad;
@@ -2108,7 +2109,10 @@ impl State {
         };
         menumouse::on_keys(&keys, previous, crate::mouselook::ui_mode);
         let typed = self.taps.poll(typed, retain_taps, now);
-        self.update(devices, PAD, Some(Value::Pad(with_keys(pad, &typed))), now, &mut events);
+        // Not with a pad in the user's hands either: it has these buttons.
+        let raw = rawpad::on() && !HOST_PAD_USED.load(Ordering::Relaxed);
+        let merged = rawpad::press(raw, with_keys(pad, &typed), &keys);
+        self.update(devices, PAD, Some(Value::Pad(merged)), now, &mut events);
         self.update(devices, KEYBOARD, Some(Value::Keys(keys)), now, &mut events);
         events
     }
