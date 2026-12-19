@@ -599,6 +599,11 @@ try {
     $notices = Join-Path $payload 'licenses/D3D12MA-NOTICES.txt'
     $archivo = [IO.File]::ReadAllText((Join-Path $payload 'licenses/Archivo-OFL.txt'))
     [IO.File]::AppendAllText($notices, "`r`n`r`nArchivo`r`n`r`n$archivo")
+    # The launcher's own fonts: their licenses go in the same notices file.
+    foreach ($font in 'Saira-Condensed', 'Barlow') {
+        $ofl = [IO.File]::ReadAllText((Join-Path $repo "launcher\src\fonts\$font-OFL.txt"))
+        [IO.File]::AppendAllText($notices, "`r`n`r`n$($font -replace '-', ' ')`r`n`r`n$ofl")
+    }
     $nis = [IO.File]::ReadAllText((Join-Path $payload 'licenses/NIS-LICENSE.txt'))
     $nis = $nis -replace '(?m)^// ?', ''
     [IO.File]::AppendAllText($notices, "`r`n`r`nNVIDIA Image Scaling (NIS)`r`n`r`n$nis")
