@@ -3,7 +3,7 @@
 Copies a GitHub release of VODKA to the git.gtahub.st mirror (Forgejo), which the launcher's updater uses when GitHub is down.
 
 .DESCRIPTION
-Pushes main and all tags to https://git.gtahub.st/skuza/vodka, creates the release for -Tag with the
+Pushes main and all tags to https://git.gtahub.st/<Owner>/<Repo>, creates the release for -Tag with the
 GitHub release's title and notes (unless it exists), and uploads vodka-win64.zip and SHA256SUMS.txt
 from -Dist. VODKA-Setup.exe and vodka-linux-x86_64.tar.gz are included when listed in SHA256SUMS.txt.
 Each artifact is checked against its own checksum before anything is uploaded.
@@ -23,8 +23,8 @@ param(
     [Parameter(Mandatory)][string]$Tag,
     [string]$Dist = (Join-Path (Split-Path -Parent $PSScriptRoot) 'dist'),
     [string]$TokenFile = '',
-    [string]$Owner = 'skuza',
-    [string]$Repo = 'vodka',
+    [string]$Owner = 'ayozetr',
+    [string]$Repo = 'smirnoff-vICE',
     [switch]$CheckAssets
 )
 $ErrorActionPreference = 'Stop'
@@ -60,7 +60,7 @@ $api = "https://git.gtahub.st/api/v1/repos/$Owner/$Repo"
 $root = Split-Path -Parent $PSScriptRoot
 
 # Validate the source release before making any change on the mirror.
-$ghJson = gh release view $Tag -R skuza-oss/vodka --json tagName,name,body
+$ghJson = gh release view $Tag -R ayozetr/smirnoff-vICE --json tagName,name,body
 if ($LASTEXITCODE -ne 0 -or -not $ghJson) {
     throw "Could not read the GitHub release $Tag (gh exit $LASTEXITCODE)."
 }
