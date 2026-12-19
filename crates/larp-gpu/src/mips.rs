@@ -2688,6 +2688,16 @@ fn dropped_mips_share_only_matching_retirement_points() {
     }
 }
 
+/// `LARP_KEPT_TRIM_LARGEST=1`: [`Store::drop_oldest`] drops the largest of
+/// the oldest kept textures rather than the oldest. Off unless set.
+/// Adapted from larp-gtx-edition 532e234 (Ozan Balci, GPL-3.0).
+fn kept_trim_largest() -> bool {
+    static ON: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| {
+        std::env::var("LARP_KEPT_TRIM_LARGEST").is_ok_and(|v| v.trim() == "1")
+    });
+    *ON
+}
+
 impl Store {
     // trim only needs the total bytes for each retirement point.
     fn note_drop(&mut self, started: u64, frame: u64, bytes: u64) {
@@ -2851,7 +2861,21 @@ impl Store {
     }
 
     fn drop_oldest(&mut self, frame: u64) -> Option<u64> {
-        let (_, name) = self.kept.pop_first()?;
+        if !kept_trim_largest() {
+            let (_, name) = self.kept.pop_first()?;
+            return self.drop_named(frame, name);
+        }
+        // `LARP_KEPT_TRIM_LARGEST=1`: the largest of the `WINDOW` oldest kept
+        // leaves instead, the same bytes freed with fewer drops and so less
+        // streaming the textures back in at the budget.
+        const WINDOW: usize = 32;
+        let tick = *self
+            .kept
+            .iter()
+            .take(WINDOW)
+            .max_by_key(|(_, name)| self.by_name.get(*name).map_or(0, |s| s.bytes))
+            .map(|(tick, _)| tick)?;
+        let name = self.kept.remove(&tick)?;
         self.drop_named(frame, name)
     }
 

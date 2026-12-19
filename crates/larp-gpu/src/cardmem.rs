@@ -152,8 +152,29 @@ impl Figures {
     /// textures of the next frames take with no heap made. A sixteenth of
     /// the budget, between [`RESERVE_LEAST`] and [`RESERVE_MOST`].
     pub(crate) fn reserve(&self) -> u64 {
-        (self.budget / 16).clamp(RESERVE_LEAST, RESERVE_MOST)
+        if self.budget <= TIGHT_RESERVE_UNDER && tight_reserve() {
+            // An eighth of the budget, between 768 MB and 2 GB: the streamed
+            // heaps ask the system for a new heap mid-burst less often, and
+            // the kept-texture trim does not thrash at the target.
+            (self.budget / 8).clamp(768 << 20, 2 << 30)
+        } else {
+            (self.budget / 16).clamp(RESERVE_LEAST, RESERVE_MOST)
+        }
     }
+}
+
+/// Budgets at or under which `LARP_TIGHT_RESERVE=1` doubles the reserve:
+/// 12 GB cards, whose budget is about 10.5 to 11 GiB, and smaller ones.
+const TIGHT_RESERVE_UNDER: u64 = 12 << 30;
+
+/// `LARP_TIGHT_RESERVE=1`: the larger streamed-texture reserve of
+/// [`Figures::reserve`] on cards under [`TIGHT_RESERVE_UNDER`]. Off unless
+/// set. Adapted from larp-gtx-edition 1d37057 (Ozan Balci, GPL-3.0).
+fn tight_reserve() -> bool {
+    static ON: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| {
+        std::env::var("LARP_TIGHT_RESERVE").is_ok_and(|v| v.trim() == "1")
+    });
+    *ON
 }
 
 /// The least margin between the budget and the target. (A sixteenth of the
