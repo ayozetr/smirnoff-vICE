@@ -90,21 +90,21 @@ impl Theme {
     }
 
     pub const EMBER: Self = Self {
-        bg: Rgb::hex(0x0c0b0a),
-        panel: Rgb::hex(0x141210),
-        surface: Rgb::hex(0x1c1917),
-        hover: Rgb::hex(0x26221f),
-        line: Rgb::hex(0x2a2522),
-        line_strong: Rgb::hex(0x433b35),
-        fg: Rgb::hex(0xf5f2ee),
-        muted: Rgb::hex(0xa89f96),
-        subtle: Rgb::hex(0x736a62),
-        accent: Rgb::hex(0xf97316),
-        on_accent: Rgb::hex(0x140900),
-        ok: Rgb::hex(0x4ade80),
-        warn: Rgb::hex(0xfbbf24),
+        bg: Rgb::hex(0x0a1426),
+        panel: Rgb::hex(0x0f1c33),
+        surface: Rgb::hex(0x162641),
+        hover: Rgb::hex(0x1d3050),
+        line: Rgb::hex(0x253a5e),
+        line_strong: Rgb::hex(0x3a5583),
+        fg: Rgb::hex(0xf3f7fc),
+        muted: Rgb::hex(0xa9b9cf),
+        subtle: Rgb::hex(0x6d82a1),
+        accent: Rgb::hex(0xd7192e),
+        on_accent: Rgb::hex(0xffffff),
+        ok: Rgb::hex(0x3fbcef),
+        warn: Rgb::hex(0xf2d31b),
         on_warn: Rgb::hex(0x1a1200),
-        danger: Rgb::hex(0xf87171),
+        danger: Rgb::hex(0xff8f8f),
     };
 
     const OBSIDIAN: Self = Self {
@@ -251,7 +251,7 @@ impl Theme {
         danger: Rgb::hex(0xffffff),
     };
 
-    /// The launcher sends `ember;accent=#f97316;...`. A named preset resets
+    /// The launcher sends `ember;accent=#d7192e;...`. A named preset resets
     /// the palette. Apply overrides before choosing text for the coloured fills.
     pub fn parse(spec: &str) -> Self {
         let mut theme = Self::EMBER;
