@@ -66,6 +66,7 @@ impl Runner {
 #[serde(default, rename_all = "camelCase")]
 pub(crate) struct Options {
     pub runner: Runner,
+    pub proton_wayland: bool,
     pub proton: PathBuf,
     pub wine: PathBuf,
     pub proton_prefix: PathBuf,
@@ -82,6 +83,7 @@ impl Default for Options {
     fn default() -> Self {
         Self {
             runner: Runner::Proton,
+            proton_wayland: false,
             proton: Default::default(),
             wine: Default::default(),
             proton_prefix: Default::default(),
@@ -220,6 +222,10 @@ impl LaunchContext {
         env.0
             .insert("VODKA_RUNNER".into(), opts.runner.name().into());
         env.0.insert("WINEPREFIX".into(), prefix.into());
+        // Leave external Proton settings intact unless the user opts in.
+        if opts.runner == Runner::Proton && opts.proton_wayland && super::wayland_available() {
+            env.0.insert("PROTON_ENABLE_WAYLAND".into(), "1".into());
+        }
         for (key, value) in opts.overrides()? {
             env.0.insert(key.into(), value.into());
         }

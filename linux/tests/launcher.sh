@@ -50,6 +50,7 @@ printf '%s\n' "${PROTON_FORCE_NVAPI-unset}" "${VKD3D_FILTER_DEVICE_NAME-unset}" 
     "${__GL_SHADER_DISK_CACHE_SKIP_CLEANUP-unset}" "${__GL_SHADER_DISK_CACHE_SIZE-unset}" \
     "${__GL_SHADER_DISK_CACHE_PATH-unset}" "${AMD_VULKAN_ICD-unset}" \
     "${PROTON_FSR4_UPGRADE-unset}" "${VKD3D_CONFIG-unset}" > "$RECORD.gpu"
+printf '%s\n' "$(ulimit -Sn 2>/dev/null || echo unknown)" > "$RECORD.limits"
 exit "${STATUS:-0}"
 STUB
 cp "$scratch/bin/umu-run" "$scratch/bin/wine"
@@ -398,6 +399,15 @@ ln -s '/run/media/deck/NvidiaWine/nvngx_dlssg.dll' "$bin/dlss/nvngx_dlssg.dll"
 VODKA_RUNNER=proton LARP_LINUX_GPU=nvidia bash "$run" --config
 grep -Eq '/run/media/deck/NvidiaWine(:|$)' "$RECORD.env"
 rm -rf "$bin/dlss"
+# Raise soft NOFILE limit up to hard limit before launching the runner.
+if (ulimit -Sn 1024) 2>/dev/null; then
+    (ulimit -Sn 1024 && bash "$run" --config)
+    hard_nofile=$(ulimit -Hn 2>/dev/null || echo 1024)
+    raised_nofile=$(< "$RECORD.limits")
+    if [[ $hard_nofile == unlimited || $hard_nofile -gt 1024 ]]; then
+        [[ $raised_nofile -gt 1024 ]]
+    fi
+fi
 
 # The source helper must check prerequisites without installing a toolchain
 # or invoking Cargo. A real build must pass an absolute compiler path.
