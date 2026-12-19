@@ -89,6 +89,8 @@ export const PRODUCT_NAME = 'smirnoff-vICE'
 /** Show the product name in place of the word VODKA. Paths, file names and
  * identifiers such as VODKA-BUILD-ID keep it. */
 export function brand(text: string): string {
+  // Callers may pass a missing value (an undefined label); leave it as t() always did.
+  if (typeof text !== 'string') return text
   return text.replace(/(?<![\\/\w.-])VODKA(?![\\/\w]|-[A-Z0-9_]+(?![a-z])|\.\w)/g, PRODUCT_NAME)
 }
 
