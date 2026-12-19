@@ -24,7 +24,7 @@ FILES = (
     "licenses/Archivo-OFL.txt",
     "licenses/D3D12MA-LICENSE.txt", "licenses/D3D12MA-NOTICES.txt",
     "licenses/NIS-LICENSE.txt", "licenses/VI-Ultrawide-CREDITS.txt", "linux/README.md",
-    "linux/common.sh", "linux/run.sh", "linux/setup.sh", *SHADERS,
+    "linux/common.sh", "linux/run.sh", "linux/setup.sh", "linux/fullscreen.py", *SHADERS,
 )
 
 

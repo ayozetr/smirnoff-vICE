@@ -529,7 +529,7 @@ $backup = Join-Path $stage 'previous'
 
 $rootFiles = @('vodka.exe', 'vodka-launcher.exe', 'LICENSE', 'README.md', 'CHANGELOG.md')
 $subfolders = @{
-    'linux' = '^((setup|run|common)\.sh|README\.md)$'
+    'linux' = '^((setup|run|common)\.sh|fullscreen\.py|README\.md)$'
     'scripts' = '^get-runtimes\.ps1$'
     'licenses' = '^(Archivo-OFL|D3D12MA-(LICENSE|NOTICES)|NIS-LICENSE|VI-Ultrawide-CREDITS)\.txt$'
     'shader-replace' = '^[0-9a-f]{16}\.(compute|pixel|vertex|mesh)\.(dxil|views|interface|cbvs|srvs|tsrvs|tuavs)$'
@@ -538,6 +538,7 @@ $copies = [ordered]@{
     'linux/run.sh' = 'linux\run.sh'
     'linux/setup.sh' = 'linux\setup.sh'
     'linux/common.sh' = 'linux\common.sh'
+    'linux/fullscreen.py' = 'linux\fullscreen.py'
     'linux/README.md' = 'linux\README.md'
     'LICENSE' = 'LICENSE'
     'README.md' = 'README.md'
