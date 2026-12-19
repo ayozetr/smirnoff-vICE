@@ -82,8 +82,23 @@ export function listSeparator(): string {
   return language === 'ar' ? '، ' : /^(zh|ja)/.test(language) ? '、' : ', '
 }
 
+/** The product name shown to players. Catalog keys and backend messages
+ * still say VODKA, so lookups keep matching; only the displayed text changes. */
+export const PRODUCT_NAME = 'smirnoff-vICE'
+
+/** Show the product name in place of the word VODKA. Paths, file names and
+ * identifiers such as VODKA-BUILD-ID keep it. */
+export function brand(text: string): string {
+  return text.replace(/(?<![\\/\w.-])VODKA(?![\\/\w]|-[A-Z0-9_]+(?![a-z])|\.\w)/g, PRODUCT_NAME)
+}
+
+/** The catalog text for `source`, without the product name applied. */
+export function lookup(source: string): string {
+  return Object.hasOwn(messages, source) ? messages[source] : source
+}
+
 export function t(source: string, ...args: (string | number)[]): string {
-  const text = Object.hasOwn(messages, source) ? messages[source] : source
+  const text = brand(lookup(source))
   if (!args.length) return text
   // Keep the two operands together in an RTL sentence. The inner isolates
   // still protect each operand (including Arabic digits and localized units).

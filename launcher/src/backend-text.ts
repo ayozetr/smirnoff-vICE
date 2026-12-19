@@ -1,4 +1,4 @@
-import { getLanguage, t } from './i18n'
+import { brand, getLanguage, lookup, t } from './i18n'
 
 // The native launcher sends these formatted status strings over IPC. Localize
 // known messages for display only; the diagnostic log still receives the original.
@@ -57,6 +57,10 @@ const formattedMessages: readonly [RegExp, string][] = [
 ]
 
 export function backendText(source: string): string {
+  return brand(backendTextAsIs(source))
+}
+
+function backendTextAsIs(source: string): string {
   // Keep the launcher's initial label in every language until the scan reports counters.
   if (/^containers\s+scanning for shaders$/i.test(source)) {
     return t('Scanning game shader archives (~1–2 min on first pass)…')
@@ -92,7 +96,8 @@ export function backendText(source: string): string {
     const reason = download[3] ? t('HTTP error {0}.', download[3]) : t(download[2])
     return t('Could not download {0}. {1}', download[1], reason)
   }
-  let text = t(source)
+  // Match the backend's own wording; the product name is applied at the end.
+  let text = lookup(source)
   for (const [pattern, template] of formattedMessages) {
     text = text.replace(pattern, (_full, ...args: unknown[]) => {
       const values = args.slice(0, -2).map(String)
