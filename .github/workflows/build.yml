@@ -87,7 +87,7 @@ jobs:
         with:
           name: linux-launcher
           path: ${{ runner.temp }}\linux-launcher
-      - name: Build vodka.exe, the launcher and both packages
+      - name: Build svice.exe, the launcher and both packages
         run: >-
           .\scripts\build-release.ps1 -SkipInstaller -WithLinux
           -LinuxLauncher "${{ runner.temp }}\linux-launcher\larp-launcher"
@@ -97,8 +97,8 @@ jobs:
         with:
           name: smirnoff-vice-${{ needs.linux-launcher.outputs.build-id }}
           path: |
-            dist/vodka-win64.zip
-            dist/vodka-linux-x86_64.tar.gz
+            dist/svice-win64.zip
+            dist/svice-linux-x86_64.tar.gz
             dist/SHA256SUMS.txt
           retention-days: 14
           if-no-files-found: error

@@ -23,7 +23,7 @@ fn fake_package(command: &mut Command, root: &Path) {
         b"game",
     )
     .unwrap();
-    fs::write(install.join("vodka.exe"), b"core").unwrap();
+    fs::write(install.join("svice.exe"), b"core").unwrap();
     fs::write(install.join("shader-replace/test.dxil"), b"shader").unwrap();
     fs::write(install.join("d3dcompiler_47.dll"), b"fixture").unwrap();
     let common = include_str!("../../../../linux/common.sh").replace(
@@ -124,9 +124,9 @@ fn native_argv_environment_checks_and_fallback() {
     isolated(fake_package, |root| {
         let base = root.join(".config/vodka");
         let mut c = Config::initial(&base);
-        assert_eq!(c.paths.larp_exe, root.join("install/vodka.exe"));
-        assert_eq!(c.paths.data_dir, root.join(".local/share/vodka/data"));
-        assert_eq!(c.paths.cache_dir, root.join(".cache/vodka"));
+        assert_eq!(c.paths.larp_exe, root.join("install/svice.exe"));
+        assert_eq!(c.paths.data_dir, root.join(".local/share/svice/data"));
+        assert_eq!(c.paths.cache_dir, root.join(".cache/svice"));
         c.paths.game_dir = root.join("日本 '$ test");
         c.linux.wine_prefix = root.join("wine");
         c.linux

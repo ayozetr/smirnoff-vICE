@@ -55,7 +55,7 @@ impl Environment {
             .unwrap_or_else(|| home.join(default)))
     }
     pub(super) fn data(&self) -> Result<PathBuf> {
-        Ok(self.xdg("XDG_DATA_HOME", ".local/share")?.join("vodka"))
+        Ok(product_dir(&self.xdg("XDG_DATA_HOME", ".local/share")?))
     }
     pub(super) fn expand(&self, p: &Path) -> Result<PathBuf> {
         let p = if let Ok(rel) = p.strip_prefix("~") {
@@ -147,7 +147,7 @@ impl Environment {
             p.cache_dir = self
                 .path("LARP_LINUX_CACHE")
                 .or_else(|| self.path("LARP_CACHE_DIR"))
-                .unwrap_or(self.xdg("XDG_CACHE_HOME", ".cache")?.join("vodka"));
+                .unwrap_or(product_dir(&self.xdg("XDG_CACHE_HOME", ".cache")?));
         }
         p.data_dir = self.resolved(&p.data_dir)?;
         p.cache_dir = self.resolved(&p.cache_dir)?;
@@ -155,10 +155,21 @@ impl Environment {
     }
 }
 
+/// The smirnoff-vICE folder under `parent`: `svice`, or the `vodka` folder of
+/// a previous install while no `svice` folder exists, so its settings, saves,
+/// prefix and caches keep being used. Nothing is moved.
+pub(crate) fn product_dir(parent: &Path) -> PathBuf {
+    let new = parent.join("svice");
+    let old = parent.join("vodka");
+    if !new.exists() && old.is_dir() {
+        old
+    } else {
+        new
+    }
+}
+
 pub(crate) fn base_dir(launcher: &Path, _: impl FnOnce() -> Result<PathBuf>) -> Result<PathBuf> {
-    let default = Environment::capture()
-        .xdg("XDG_CONFIG_HOME", ".config")?
-        .join("vodka");
+    let default = product_dir(&Environment::capture().xdg("XDG_CONFIG_HOME", ".config")?);
     Ok(launcher
         .parent()
         .filter(|dir| crate::portable_directory(dir))
@@ -240,7 +251,7 @@ impl Install {
             );
         }
         ensure!(
-            dev || root.join("vodka.exe").is_file(),
+            dev || root.join("svice.exe").is_file(),
             "Extract the complete Linux package beside the launcher"
         );
         let mut install = Self {
@@ -264,7 +275,7 @@ impl Install {
         ensure!(
             paths.next().is_none()
                 && install.core.canonicalize()? == install.core
-                && (dev || install.core == root.join("vodka.exe")),
+                && (dev || install.core == root.join("svice.exe")),
             "The runtime is outside this installation"
         );
         if !dev && pack.as_os_str().is_empty() && env.value("LARP_SHADER_REPLACE").is_none() {

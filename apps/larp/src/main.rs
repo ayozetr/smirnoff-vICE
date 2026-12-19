@@ -81,7 +81,7 @@ static BUILD_ID: &str = concat!("VODKA-BUILD-ID:", env!("VODKA_BUILD_ID"), ";");
 
 #[derive(Parser)]
 #[command(
-    name = "vodka",
+    name = "svice",
     version,
     about = "smirnoff-vICE - Run an Xbox Series title natively on Windows"
 )]
@@ -485,17 +485,17 @@ mod tests {
     #[test]
     fn digest_flags_are_paired() {
         for args in [
-            vec!["vodka", "translate", "--profile", "amd"],
-            vec!["vodka", "translate", "--promoted-only"],
-            vec!["vodka", "translate", "--reverse"],
-            vec!["vodka", "translate", "--digests", "out"],
-            vec!["vodka", "translate", "--digests", "out", "--profile", "amd", "--list"],
-            vec!["vodka", "translate", "--digests", "out", "--profile", "amd", "--pipelines"],
-            vec!["vodka", "shader-key", "--require-equal"],
+            vec!["svice", "translate", "--profile", "amd"],
+            vec!["svice", "translate", "--promoted-only"],
+            vec!["svice", "translate", "--reverse"],
+            vec!["svice", "translate", "--digests", "out"],
+            vec!["svice", "translate", "--digests", "out", "--profile", "amd", "--list"],
+            vec!["svice", "translate", "--digests", "out", "--profile", "amd", "--pipelines"],
+            vec!["svice", "shader-key", "--require-equal"],
         ] {
             assert!(Cli::try_parse_from(args).is_err());
         }
-        let args = ["vodka", "translate", "--digests", "out", "--profile", "amd"];
+        let args = ["svice", "translate", "--digests", "out", "--profile", "amd"];
         assert!(matches!(Cli::try_parse_from(args).unwrap().command, Command::Translate {
             promoted_only: false, reverse: false, ..
         }));
@@ -507,7 +507,7 @@ mod tests {
 
     #[test]
     fn legacy_translate_dispatch_is_unchanged() {
-        let cli = Cli::try_parse_from(["vodka", "translate", "--list", "--pipelines"]).unwrap();
+        let cli = Cli::try_parse_from(["svice", "translate", "--list", "--pipelines"]).unwrap();
         assert!(matches!(cli.command, Command::Translate {
             digests: None, profile: None, list: true, pipelines: true, ..
         }));
@@ -516,18 +516,18 @@ mod tests {
     #[test]
     fn nvprofile_answers_to_nv_profile_too() {
         for name in ["nvprofile", "nv-profile"] {
-            let cli = Cli::try_parse_from(["vodka", name]).unwrap_or_else(|e| panic!("{name}: {e}"));
+            let cli = Cli::try_parse_from(["svice", name]).unwrap_or_else(|e| panic!("{name}: {e}"));
             assert!(matches!(cli.command, Command::Nvprofile), "{name}");
-            let help = Cli::try_parse_from(["vodka", name, "--help"]).err().expect("subcommand help");
+            let help = Cli::try_parse_from(["svice", name, "--help"]).err().expect("subcommand help");
             assert_eq!(help.kind(), ErrorKind::DisplayHelp, "{name}");
             assert!(help.to_string().contains("smirnoff-vICE"), "{help}");
         }
-        assert!(Cli::try_parse_from(["vodka", "nv_profile"]).is_err());
+        assert!(Cli::try_parse_from(["svice", "nv_profile"]).is_err());
     }
 
     #[test]
     fn nvprofile_alias_is_visible_in_help() {
-        let help = Cli::try_parse_from(["vodka", "--help"]).err().expect("top-level help");
+        let help = Cli::try_parse_from(["svice", "--help"]).err().expect("top-level help");
         assert_eq!(help.kind(), ErrorKind::DisplayHelp);
         let text = help.to_string();
         assert!(text.split_whitespace().any(|word| word == "nvprofile"), "{text}");

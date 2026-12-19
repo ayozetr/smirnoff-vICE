@@ -46,7 +46,7 @@ export PROTONPATH="$HOME/.local/share/Steam/steamapps/common/Proton - Experiment
 bash linux/run.sh "/path/to/game_scarlett_master.exe" -- --console series-s
 ```
 
-See [linux/README.md](linux/README.md) for the full Linux guide. The log goes to `~/.cache/vodka/last-run.log`.
+See [linux/README.md](linux/README.md) for the full Linux guide. The log goes to `~/.cache/svice/last-run.log`.
 
 A starting point for a 12 GB NVIDIA card at 1080p:
 
@@ -59,7 +59,7 @@ export LARP_FRAME_RATE=60
 
 ## Building
 
-The layer is written in Rust and targets `x86_64-pc-windows-msvc` (Rust 1.98.1, pinned in `rust-toolchain.toml`). The `Build` workflow compiles every branch except `main` on GitHub Actions (`windows-2025` for `vodka.exe`, `ubuntu-22.04` for the native Linux launcher) and keeps `vodka-win64.zip` and `vodka-linux-x86_64.tar.gz` as artifacts of the run for 14 days.
+The layer is written in Rust and targets `x86_64-pc-windows-msvc` (Rust 1.98.1, pinned in `rust-toolchain.toml`). The `Build` workflow compiles every branch except `main` on GitHub Actions (`windows-2025` for `svice.exe`, `ubuntu-22.04` for the native Linux launcher) and keeps `svice-win64.zip` and `svice-linux-x86_64.tar.gz` as artifacts of the run for 14 days.
 
 ## Support
 

@@ -35,6 +35,7 @@
 - Mesh programs whose loop reaches the iteration limit leave through the loop's own exit, so they no longer skip `SetMeshOutputCounts` and hang the GPU (VODKA #4534, by Bungeetaco).
 
 ### Project
+- The files are renamed: the runtime is `svice.exe`, the launcher `svice-launcher` (`svice-launcher.exe` on Windows), and the packages `svice-win64.zip` and `svice-linux-x86_64.tar.gz`, whose top folder is `svice/`. On Linux, settings, saves, the prefix and caches go in `svice` folders (`~/.config/svice`, `~/.local/share/svice`, `~/.cache/svice`); while those do not exist, existing `vodka` folders keep being used, so nothing has to be moved.
 - The launcher is now smirnoff-vICE: its own app identifier, window title, release checks against this repository and a Ko-fi link to ko-fi.com/ayozetr. Settings and saves from a previous VODKA install on Linux are still found and imported.
 - The NVIDIA Reflex 2 Frame Warp runtime (`nvngx_latewarp.dll` 310.7, NVIDIA-signed, same SHA-256) is served from this repository's `latewarp-310.7` release.
 - The F9 and F10 panels, the shader progress notice, the game window's title, the startup errors and the desktop shortcut say smirnoff-vICE, in its colours, with an "S" mark until the project has a logo.

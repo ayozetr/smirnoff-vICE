@@ -246,7 +246,7 @@ def main():
                         help="pid whose lifetime bounds this helper (the runner)")
     parser.add_argument("--launch-pid", type=int, default=0,
                         help="prefer windows owned by this process tree")
-    parser.add_argument("--class", dest="klass", default="vodka|scarlett|larp",
+    parser.add_argument("--class", dest="klass", default="svice|vodka|scarlett|larp",
                         help="'|' separated WM_CLASS substrings for the fallback match")
     parser.add_argument("--exclude", default="launcher",
                         help="'|' separated WM_CLASS substrings never touched")
@@ -264,7 +264,7 @@ def main():
         session = Session(args.display)
     except Exception as exc:
         if not args.quiet:
-            print("vodka-fullscreen: %s" % exc, file=sys.stderr)
+            print("svice-fullscreen: %s" % exc, file=sys.stderr)
         return 1
 
     announced, state = set(), {"tree": False, "start": time.time()}

@@ -34,7 +34,7 @@ state_path() {
 layout() {
     local target candidate
     root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
-    if [[ -f $root/vodka.exe ]]; then
+    if [[ -f $root/svice.exe ]]; then
         bin=$root
         shaders=$root/shader-replace
     else
@@ -49,10 +49,10 @@ layout() {
         shaders=$LARP_SHADER_REPLACE
     fi
     shaders=$(linux_path "$shaders")
-    [[ -f $bin/vodka.exe && -r $bin/vodka.exe ]] ||
-        die "Missing $bin/vodka.exe. Extract the complete portable ZIP or build with bash linux/build.sh."
+    [[ -f $bin/svice.exe && -r $bin/svice.exe ]] ||
+        die "Missing $bin/svice.exe. Extract the complete portable ZIP or build with bash linux/build.sh."
     if [[ -n ${VODKA_EXPECTED_CORE:-} ]]; then
-        [[ $bin/vodka.exe == "$VODKA_EXPECTED_CORE" && ! -L $bin/vodka.exe ]] ||
+        [[ $bin/svice.exe == "$VODKA_EXPECTED_CORE" && ! -L $bin/svice.exe ]] ||
             die 'The selected runtime changed. Check the installation.'
     fi
     compiler=$bin/d3dcompiler_47.dll
@@ -289,7 +289,18 @@ check_wine_dll() {
     [[ -f $dll ]] || dll=$WINEPREFIX/drive_c/windows/system32/$1.dll
     if [[ ! -f $dll || ! -s $dll || ! -r $dll ]] || ! is_x64_pe "$dll" 2>/dev/null ||
         dd if="$dll" bs=16 skip=4 count=1 status=none | LC_ALL=C grep -aqFx 'Wine builtin DLL'; then
-        die "Missing native $1.dll. Configure x64 vkd3d-proton (D3D12) and DXVK (DXGI) in $WINEPREFIX or beside vodka.exe."
+        die "Missing native $1.dll. Configure x64 vkd3d-proton (D3D12) and DXVK (DXGI) in $WINEPREFIX or beside svice.exe."
+    fi
+}
+
+# The folder for smirnoff-vICE under $1: "svice", or the "vodka" folder of a
+# previous install while no "svice" folder exists, so its saves, prefix and
+# caches keep being used. Nothing is moved.
+product_dir() {
+    if [[ ! -e $1/svice && -d $1/vodka ]]; then
+        printf '%s' "$1/vodka"
+    else
+        printf '%s' "$1/svice"
     fi
 }
 
@@ -298,9 +309,9 @@ runner_paths() {
     [[ ${HOME:-} == /* ]] || die 'Set HOME to an absolute Linux path.'
     [[ ${XDG_DATA_HOME:-} == /* ]] || XDG_DATA_HOME=$HOME/.local/share
     [[ ${XDG_CACHE_HOME:-} == /* ]] || XDG_CACHE_HOME=$HOME/.cache
-    base=$XDG_DATA_HOME/vodka
+    base=$(product_dir "$XDG_DATA_HOME")
     data=$(state_path "${LARP_LINUX_DATA:-${LARP_DATA_DIR:-$base/data}}")
-    cache=$(state_path "${LARP_LINUX_CACHE:-${LARP_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/vodka}}")
+    cache=$(state_path "${LARP_LINUX_CACHE:-${LARP_CACHE_DIR:-$(product_dir "$XDG_CACHE_HOME")}}")
     runner=${VODKA_RUNNER:-proton}
     WINEPREFIX=$(state_path "${WINEPREFIX:-$base/$runner}")
     export WINEPREFIX

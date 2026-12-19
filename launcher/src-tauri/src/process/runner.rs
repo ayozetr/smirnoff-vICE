@@ -371,7 +371,7 @@ impl Runner {
         }
         if report.diagnostics.preparation.console_rejected {
             anyhow::bail!(
-                "The selected vodka.exe is from an older release that does not support --console. Choose the bundled vodka.exe in Settings → Launcher → Folders → VODKA core."
+                "The selected svice.exe is from an older release that does not support --console. Choose the bundled svice.exe in Settings → Launcher → Folders → VODKA core."
             );
         }
         if report.unknown_prepare {
