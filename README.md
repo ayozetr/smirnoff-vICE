@@ -4,7 +4,7 @@
 
 smirnoff-vICE is an Xbox Series compatibility layer for Windows x64 and Linux (through Proton), tuned for NVIDIA cards on Linux. It is based on VODKA v0.8.1 and runs the title from a copy you supply. **It ships no game files.** You need your own copy of the game, build 1.0.2.1.
 
-> Status: experimental and private. The changes below are not built or tested yet.
+> Status: experimental. Branch builds are kept as GitHub Actions artifacts; there are no releases yet.
 
 ## What is different from VODKA
 
@@ -55,7 +55,7 @@ export LARP_FRAME_RATE=60
 
 ## Building
 
-The layer is written in Rust and targets `x86_64-pc-windows-msvc` (Rust 1.98.1, pinned in `rust-toolchain.toml`). Builds run on GitHub Actions (`windows-2025`). Actions is turned off in this repository for now.
+The layer is written in Rust and targets `x86_64-pc-windows-msvc` (Rust 1.98.1, pinned in `rust-toolchain.toml`). The `Build` workflow compiles every branch except `main` on GitHub Actions (`windows-2025` for `vodka.exe`, `ubuntu-22.04` for the native Linux launcher) and keeps `vodka-win64.zip` and `vodka-linux-x86_64.tar.gz` as artifacts of the run for 14 days.
 
 ## Support
 
