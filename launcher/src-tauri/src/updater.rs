@@ -21,7 +21,7 @@ mod history;
 mod install;
 pub use history::previous_releases;
 
-pub const REPO: &str = "skuza-oss/vodka";
+pub const REPO: &str = "ayozetr/smirnoff-vICE";
 
 /// Read the release stamp without executing the configured runtime.
 pub(crate) fn installed_build_id(path: &Path) -> Option<String> {
@@ -58,15 +58,15 @@ impl Source {
 
     fn api(self) -> &'static str {
         match self {
-            Source::GitHub => "https://api.github.com/repos/skuza-oss/vodka/releases",
-            Source::Mirror => "https://git.gtahub.st/api/v1/repos/skuza/vodka/releases",
+            Source::GitHub => "https://api.github.com/repos/ayozetr/smirnoff-vICE/releases",
+            Source::Mirror => "https://git.gtahub.st/api/v1/repos/ayozetr/smirnoff-vICE/releases",
         }
     }
 
     fn page(self) -> String {
         match self {
             Source::GitHub => format!("https://github.com/{REPO}/releases"),
-            Source::Mirror => "https://git.gtahub.st/skuza/vodka/releases".to_owned(),
+            Source::Mirror => "https://git.gtahub.st/ayozetr/smirnoff-vICE/releases".to_owned(),
         }
     }
 }
@@ -280,7 +280,7 @@ fn release_source(url: &Url) -> Option<Source> {
 fn mirror_attachment(url: &Url) -> Option<(&str, &str)> {
     let path = url
         .as_str()
-        .strip_prefix("https://lucia.st/git/skuza/vodka/")?;
+        .strip_prefix("https://lucia.st/git/ayozetr/smirnoff-vICE/")?;
     let (tag, rest) = path.split_once('/')?;
     let (id, name) = rest.split_once('/')?;
     if let Some((base, pre)) = tag.split_once('-') {
@@ -970,7 +970,7 @@ mod tests {
             if attempts.len() == 1 {
                 return Err(std::io::Error::from(std::io::ErrorKind::TimedOut).into());
             }
-            let base = "https://github.com/skuza-oss/vodka/releases/download/v0.7.7";
+            let base = "https://github.com/ayozetr/smirnoff-vICE/releases/download/v0.7.7";
             assert_eq!(info.asset_url, Some(format!("{base}/{ASSET_NAME}")));
             assert_eq!(info.checksums_url, Some(format!("{base}/{CHECKSUMS_NAME}")));
             assert!(allowed_update_url(info.asset_url.as_deref().unwrap()));
@@ -981,7 +981,7 @@ mod tests {
         .unwrap();
         assert_eq!(attempts, ["git.gtahub.st", "GitHub"]);
         assert_eq!(info.source, "GitHub");
-        assert_eq!(info.release_url, "https://github.com/skuza-oss/vodka/releases/tag/v0.7.7");
+        assert_eq!(info.release_url, "https://github.com/ayozetr/smirnoff-vICE/releases/tag/v0.7.7");
         assert_eq!(info.latest_version, "0.7.7");
         assert_eq!(info.notes, "notes");
     }
@@ -1721,12 +1721,12 @@ mod tests {
     #[test]
     fn allowed_github_hosts_rejects_untrusted_urls() {
         assert!(allowed_update_url(
-            "https://github.com/skuza-oss/vodka/releases/download/v0.2.0/vodka-win64.zip"
+            "https://github.com/ayozetr/smirnoff-vICE/releases/download/v0.2.0/vodka-win64.zip"
         ));
         assert!(allowed_update_url(
             "https://objects.githubusercontent.com/abc/vodka-win64.zip"
         ));
-        assert!(!allowed_update_url("http://github.com/skuza-oss/vodka"));
+        assert!(!allowed_update_url("http://github.com/ayozetr/smirnoff-vICE"));
         assert!(allowed_update_url(
             "https://git.gtahub.st/attachments/0b5a598c-ceb8-453a-b96b-795148bcf850"
         ));
@@ -1746,10 +1746,10 @@ mod tests {
             ("v0.7.6", "14986", CHECKSUMS_NAME),
         ] {
             let original = url(&format!(
-                "https://git.gtahub.st/skuza/vodka/releases/download/{tag}/{name}"
+                "https://git.gtahub.st/ayozetr/smirnoff-vICE/releases/download/{tag}/{name}"
             ));
             let attachment = url(&format!(
-                "https://lucia.st/git/skuza/vodka/{tag}/{id}/{name}"
+                "https://lucia.st/git/ayozetr/smirnoff-vICE/{tag}/{id}/{name}"
             ));
             assert!(allowed_update_url(original.as_str()));
             assert!(!allowed_update_url(attachment.as_str()));
@@ -1762,14 +1762,14 @@ mod tests {
     fn mirror_prerelease_redirects_require_exact_packager_tags() {
         for tag in ["v1.2.3-beta.2", "v1.2.3-rc.10"] {
             let original = url(&format!("{}/download/{tag}/{ASSET_NAME}", Source::Mirror.page()));
-            let next = url(&format!("https://lucia.st/git/skuza/vodka/{tag}/1/{ASSET_NAME}"));
+            let next = url(&format!("https://lucia.st/git/ayozetr/smirnoff-vICE/{tag}/1/{ASSET_NAME}"));
             assert!(allowed_redirect(&[original], &next));
         }
         for tag in [
             "1.2.3-beta.1", "v1.2.3-alpha.1", "v1.2.3-beta", "v1.2.3-rc.",
             "v1.2.3-rc.1.2", "v1.2.3-beta.1+meta", "v1.2.3-rc.-1",
         ] {
-            let next = url(&format!("https://lucia.st/git/skuza/vodka/{tag}/1/{ASSET_NAME}"));
+            let next = url(&format!("https://lucia.st/git/ayozetr/smirnoff-vICE/{tag}/1/{ASSET_NAME}"));
             assert!(!allowed_response_url(&next), "{tag}");
         }
     }
@@ -1777,28 +1777,28 @@ mod tests {
     #[test]
     fn mirror_redirect_cannot_switch_host_release_or_file() {
         let previous = [url(
-            "https://git.gtahub.st/skuza/vodka/releases/download/v0.7.7/SHA256SUMS.txt",
+            "https://git.gtahub.st/ayozetr/smirnoff-vICE/releases/download/v0.7.7/SHA256SUMS.txt",
         )];
         for target in [
-            "http://lucia.st/git/skuza/vodka/v0.7.7/16108/SHA256SUMS.txt",
-            "https://lucia.st.evil.example/git/skuza/vodka/v0.7.7/16108/SHA256SUMS.txt",
-            "https://lucia.st@evil.example/git/skuza/vodka/v0.7.7/16108/SHA256SUMS.txt",
-            "https://user:pass@lucia.st/git/skuza/vodka/v0.7.7/16108/SHA256SUMS.txt",
-            "https://lucia.st:8443/git/skuza/vodka/v0.7.7/16108/SHA256SUMS.txt",
+            "http://lucia.st/git/ayozetr/smirnoff-vICE/v0.7.7/16108/SHA256SUMS.txt",
+            "https://lucia.st.evil.example/git/ayozetr/smirnoff-vICE/v0.7.7/16108/SHA256SUMS.txt",
+            "https://lucia.st@evil.example/git/ayozetr/smirnoff-vICE/v0.7.7/16108/SHA256SUMS.txt",
+            "https://user:pass@lucia.st/git/ayozetr/smirnoff-vICE/v0.7.7/16108/SHA256SUMS.txt",
+            "https://lucia.st:8443/git/ayozetr/smirnoff-vICE/v0.7.7/16108/SHA256SUMS.txt",
             "https://lucia.st/git/other/vodka/v0.7.7/16108/SHA256SUMS.txt",
-            "https://lucia.st/git/skuza/vodka/v0.7.7/bad/SHA256SUMS.txt",
-            "https://lucia.st/git/skuza/vodka/v0.7.7//SHA256SUMS.txt",
-            "https://lucia.st/git/skuza/vodka/v0.7.7/16108/SHA256SUMS.txt/extra",
-            "https://lucia.st/git/skuza/vodka/v0.7.7/16108/SHA256SUMS.txt?other",
+            "https://lucia.st/git/ayozetr/smirnoff-vICE/v0.7.7/bad/SHA256SUMS.txt",
+            "https://lucia.st/git/ayozetr/smirnoff-vICE/v0.7.7//SHA256SUMS.txt",
+            "https://lucia.st/git/ayozetr/smirnoff-vICE/v0.7.7/16108/SHA256SUMS.txt/extra",
+            "https://lucia.st/git/ayozetr/smirnoff-vICE/v0.7.7/16108/SHA256SUMS.txt?other",
         ] {
             let next = url(target);
             assert!(!allowed_redirect(&previous, &next), "{target}");
             assert!(!allowed_response_url(&next), "{target}");
         }
         for target in [
-            "https://lucia.st/git/skuza/vodka/v0.7.6/14986/SHA256SUMS.txt",
-            "https://lucia.st/git/skuza/vodka/v0.7.7/16105/vodka-win64.zip",
-            "https://github.com/skuza-oss/vodka/releases/download/v0.7.7/SHA256SUMS.txt",
+            "https://lucia.st/git/ayozetr/smirnoff-vICE/v0.7.6/14986/SHA256SUMS.txt",
+            "https://lucia.st/git/ayozetr/smirnoff-vICE/v0.7.7/16105/vodka-win64.zip",
+            "https://github.com/ayozetr/smirnoff-vICE/releases/download/v0.7.7/SHA256SUMS.txt",
         ] {
             assert!(!allowed_redirect(&previous, &url(target)), "{target}");
         }
@@ -1806,22 +1806,22 @@ mod tests {
 
     #[test]
     fn mirror_attachment_is_terminal_and_cannot_serve_metadata_or_github() {
-        let attachment = url("https://lucia.st/git/skuza/vodka/v0.7.7/16108/SHA256SUMS.txt");
+        let attachment = url("https://lucia.st/git/ayozetr/smirnoff-vICE/v0.7.7/16108/SHA256SUMS.txt");
         for original in [
-            "https://git.gtahub.st/api/v1/repos/skuza/vodka/releases/latest",
-            "https://github.com/skuza-oss/vodka/releases/download/v0.7.7/SHA256SUMS.txt",
+            "https://git.gtahub.st/api/v1/repos/ayozetr/smirnoff-vICE/releases/latest",
+            "https://github.com/ayozetr/smirnoff-vICE/releases/download/v0.7.7/SHA256SUMS.txt",
         ] {
             assert!(!allowed_redirect(&[url(original)], &attachment));
         }
         let mirror =
-            url("https://git.gtahub.st/skuza/vodka/releases/download/v0.7.7/SHA256SUMS.txt");
+            url("https://git.gtahub.st/ayozetr/smirnoff-vICE/releases/download/v0.7.7/SHA256SUMS.txt");
         assert!(!allowed_redirect(&[mirror.clone(), attachment], &mirror));
     }
 
     #[test]
     fn github_redirects_check_each_hop_and_stop_at_ten() {
         let github =
-            url("https://github.com/skuza-oss/vodka/releases/download/v0.7.7/vodka-win64.zip");
+            url("https://github.com/ayozetr/smirnoff-vICE/releases/download/v0.7.7/vodka-win64.zip");
         let cdn = url("https://release-assets.githubusercontent.com/asset?sig=test");
         assert!(allowed_redirect(std::slice::from_ref(&github), &cdn));
         assert!(allowed_redirect(&vec![github.clone(); 10], &cdn));
