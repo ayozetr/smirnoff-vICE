@@ -162,7 +162,7 @@ const PACKAGES: &[Package] = &[
         detail: "Reduces camera input latency on RTX cards (optional).",
         folder: "dlss",
         source: Source::Files {
-            base: "https://github.com/skuza-oss/vodka-runtimes/releases/download/latewarp-310.7",
+            base: "https://github.com/ayozetr/smirnoff-vICE/releases/download/latewarp-310.7",
         },
         members: &[Member::new(
             "nvngx_latewarp.dll",
