@@ -202,6 +202,20 @@ def process_alive(pid):
     return True
 
 
+def is_console_host(pid):
+    """Whether pid is Wine's console host (conhost.exe), whose terminal window
+    shares the game's window class and process tree but must stay as it is."""
+    if not pid:
+        return False
+    try:
+        with open("/proc/%d/cmdline" % pid, "rb") as handle:
+            program = handle.read().split(b"\0", 1)[0]
+    except OSError:
+        return False
+    name = program.replace(b"\\", b"/").rsplit(b"/", 1)[-1]
+    return name.lower() == b"conhost.exe"
+
+
 def qualifies(session, window, args, patterns, excludes, state):
     """Decide whether this window should be asked for fullscreen."""
     if session.is_dialog(window):
@@ -210,6 +224,8 @@ def qualifies(session, window, args, patterns, excludes, state):
     if any(pattern in class_name for pattern in excludes):
         return False
     pid = session.pid(window)
+    if is_console_host(pid):
+        return False
     owned = bool(args.launch_pid and pid and in_tree(pid, args.launch_pid))
     if owned:
         state["tree"] = True
