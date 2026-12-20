@@ -202,6 +202,30 @@ fn linux_facts_skip_connectors_and_exclude_unrelated_device_fields() {
     );
 }
 
+/// The NVIDIA driver version from `/proc/driver/nvidia/version`, whose first
+/// line reads "NVRM version: NVIDIA UNIX ... Kernel Module for x86_64  620.85.02
+/// Release Build ...". Linux has no other place the launcher reads it from.
+fn nvidia_proc_version(text: &str) -> Option<String> {
+    let line = text.lines().next()?.strip_prefix("NVRM version:")?;
+    line.split_whitespace()
+        .find(|word| {
+            let number = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
+            word.contains('.') && word.split('.').all(number)
+        })
+        .map(|version| format!("NVIDIA {version}"))
+}
+
+#[test]
+fn nvidia_driver_version_is_read_from_the_proc_line() {
+    let open = "NVRM version: NVIDIA UNIX Open Kernel Module for x86_64  620.85.02  Release Build  \
+                (notroot@)  Mon Dec  7 10:33:24 UTC 2026\nGCC version:  gcc version 15.2.1\n";
+    assert_eq!(nvidia_proc_version(open).as_deref(), Some("NVIDIA 620.85.02"));
+    let legacy = "NVRM version: NVIDIA UNIX x86_64 Kernel Module  580.196.07  Tue Nov  4 2026\n";
+    assert_eq!(nvidia_proc_version(legacy).as_deref(), Some("NVIDIA 580.196.07"));
+    assert_eq!(nvidia_proc_version("GCC version: 15.2.1\n"), None);
+    assert_eq!(nvidia_proc_version(""), None);
+}
+
 #[cfg(target_os = "linux")]
 fn probe() -> (Hardware, Inventory) {
     let mut hardware = empty_hardware();
@@ -229,6 +253,11 @@ fn probe() -> (Hardware, Inventory) {
                 inventory = describe(&mut hardware, root, &String::from_utf8_lossy(&out.stdout));
             }
         }
+    }
+    if inventory.has_nvidia
+        && let Ok(text) = fs::read_to_string("/proc/driver/nvidia/version")
+    {
+        hardware.driver_version = nvidia_proc_version(&text);
     }
     if let Ok(kernel) = fs::read_to_string("/proc/sys/kernel/osrelease") {
         hardware
