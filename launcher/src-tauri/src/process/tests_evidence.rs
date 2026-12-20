@@ -2,8 +2,8 @@ use super::*;
 
 const HOST: &str = "2026-12-12T10:41:33.655710Z ERROR larp_gpu::host: host device: no D3D12 device; command lists will not run error=Fehler (0x887E0003)";
 const SDK: &str = "Error: The D3D12 SDK version configuration of the host exe is invalid.";
-const INIT: &str = "Error: VODKA could not initialize Direct3D 12 (0x80004005).";
-const BARRIERS: &str = "Error: VODKA requires Direct3D 12 enhanced barriers (0x887A0004).";
+const INIT: &str = "Error: smirnoff-vICE could not initialize Direct3D 12 (0x80004005).";
+const BARRIERS: &str = "Error: smirnoff-vICE requires Direct3D 12 enhanced barriers (0x887A0004).";
 const PIECES: &str = "Error: no table of the pieces' functions for this build (pieces): streamed buffers cannot be bound";
 const THROW: &str =
     "larp: unhandled exception 0xe06d7363 at KERNELBASE.dll+0xc56ca (C++ .J = 0x887e0003 thrown)";
@@ -860,4 +860,21 @@ fn panics_are_not_reported_as_vram_problems() {
     assert!(text.contains("internal VODKA error (0x00000065)"));
     assert!(text.contains("opt.rs:4211"));
     assert!(!text.contains("VRAM"));
+}
+
+#[test]
+fn startup_errors_are_read_with_either_product_name() {
+    for name in ["smirnoff-vICE", "VODKA"] {
+        assert_eq!(
+            d3d12_startup_error(&format!("Error: {name} requires Direct3D 12 enhanced barriers (0x887A0004).")),
+            Some(StartupError::EnhancedBarriers),
+            "{name}"
+        );
+        assert_eq!(
+            d3d12_startup_error(&format!("Error: {name} could not initialize Direct3D 12 (0x80004005).")),
+            Some(StartupError::D3d12(0x8000_4005)),
+            "{name}"
+        );
+    }
+    assert_eq!(d3d12_startup_error("Error: LarpCity could not initialize Direct3D 12 (0x80004005)."), None);
 }
