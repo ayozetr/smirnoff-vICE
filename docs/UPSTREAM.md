@@ -38,6 +38,11 @@ smirnoff-vICE starts from VODKA v0.8.1 (commit `da4549a`), itself a fork of larp
 | VODKA #4741 | JoaoPauluu | Opt-in `LARP_GL_CACHE_GUARD=1`: NVIDIA shader cache snapshot around unclean exits |
 | VODKA #4730, #3307 | hodenbaer | Two inherited CI failures |
 | VODKA #4719, #4686, #4689, #4641, #4729 | manustik, justlacia, tckqt (after HombaGay420), hodenbaer | Small runtime and launcher fixes |
+| VODKA #4803 | yadavsachinX | Tiled alias pool conflicts resolved largest first, so one HDR conflict no longer detaches smaller compatible textures in a chain |
+| VODKA #4835 | JD-Espinoza | Card-pressure raise back to 8 frames, as in the reviewed split of #4638 |
+| VODKA #4759, #4760, #4762, #4764 | notgoodatstocks | Four runtime-only switches keep the warm manifest; overflow-safe vertex and sparse ranges; 48-bit DRED page faults read as sign-extended |
+| VODKA #4746, #4748 | Mattouriste | F10 changes under Default survive profile switches and exports; "Shaders ready" follows the console each mode prepared |
+| VODKA #4813, #4747 | VGLALALA (after whisper612), HombaGay420 | Frame-rate caps from 20 to 60 in steps of 5 |
 | larp-gtx-edition `1d37057`, `532e234` | Ozan Balci | `LARP_TIGHT_RESERVE` and `LARP_KEPT_TRIM_LARGEST` |
 | VIne-xmem `b8d4653` | Tim van Oudheusden | Fallback when Wine lacks `GetAddrInfoExA` |
 
@@ -53,6 +58,12 @@ smirnoff-vICE starts from VODKA v0.8.1 (commit `da4549a`), itself a fork of larp
 | VODKA #4476 | The reviewer asked for changes |
 | VODKA #4713, #4615, #4608, #4617 | Prefer GE-Proton over Experimental; tune the Series X profile; WDDM paging on Windows; card memory on AMD |
 | VODKA #4727, #4666, #4631 | A 5,600-line CPU-side rework (the test machine is GPU-bound); first person and a keyboard gas ramp, larger features to look at later |
+| VODKA #4853 | Changes the shader translator for two hair shadow shaders (only with ray-traced local shadows at Medium) and has no review yet |
+| VODKA #4800, #4796, #4834 | Stalls measured in the Windows driver's paging and NVIDIA's DXCache on Windows; card budgets for 8 GB cards and 16 GB hosts |
+| VODKA #4836, #4638 (split) | Already here from the combined #4638 |
+| VODKA #4775, #4782, #4761, #4763 | The reviewer asked for changes |
+| VODKA #4783, #4802, #4801, #4854 | DLSS 5 neural rendering, Multi Frame Generation and HDR with DLSS 5: not used on an RTX 3060 |
+| VODKA #4809 to #4833 (VGLALALA's launcher batch), #4786, #4850 | Large launcher features without review, several for Windows only (Defender, Adrenalin, Zen 5) |
 | FSR frame generation, Anti-Lag 2 and XeSS pull requests | Aimed at AMD and Intel; NVIDIA cards use DLSS |
 | linux-native (Vulkan) | A separate engine, not a patch; about 20 FPS on an RTX 3060 against about 28 here |
 | [AmericasLauncher](https://github.com/isaac-btw/AmericasLauncher) and [its Linux edition](https://github.com/isaac-btw/AmericasLauncher-linux) | A Windows launcher (C#) that builds and starts several layers; on Linux it runs under Wine, and its one Linux runner is a script with one person's paths. This project has its own launcher |
