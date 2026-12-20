@@ -323,6 +323,18 @@ const RUNTIME_ONLY: &[&str] = &[
     // Bink movie skipping changes nothing about pipeline descriptions.
     "LARP_SKIP_INTRO",
     "LARP_SKIP_BINK",
+    // Read at run time only, never by the translator or a host description:
+    // the Streamline swap chain's buffer count (`streamline`), whether helper
+    // lists join the submission's batch (`host`), whether a dispatch tracing
+    // an unbuilt top level is dropped (`rt`) and the camera-turn patch of the
+    // title's code (`hooks`). (The display mode, DLSS jitter, PlayStation pad
+    // and cache folder switches are in #2051 and #304.)
+    "LARP_SL_BUFFERS",
+    "LARP_COALESCE_SENDS",
+    "LARP_DROP_UNBUILT_RT",
+    "LARP_TURN_LIMIT",
+    // Read only by linux/run.sh, which snapshots the NVIDIA shader cache.
+    "LARP_GL_CACHE_GUARD",
 ];
 /// Nor do those with these prefixes.
 const RUNTIME_ONLY_PREFIXES: [&str; 3] = ["LARP_PRELOAD_", "LARP_LOG_", "LARP_FRAME_WARP"];
@@ -1206,6 +1218,25 @@ mod tests {
         for name in ["LARP_VIEW_AGE", "LARP_RTAS_COPY_BARRIER"] {
             assert!(RUNTIME_ONLY.contains(&name));
             assert!(!affects_blobs(OsStr::new(name)));
+        }
+    }
+
+    #[test]
+    fn swap_chain_submission_rt_and_turn_switches_preserve_the_warm_manifest() {
+        let base = parts();
+        let bytes = encode(&base.identity(), vec![(name(1), name(2))]);
+        for key in ["LARP_SL_BUFFERS", "LARP_COALESCE_SENDS", "LARP_DROP_UNBUILT_RT", "LARP_TURN_LIMIT"] {
+            assert!(RUNTIME_ONLY.contains(&key), "{key}");
+            assert!(affects_blobs(OsStr::new(&format!("{key}_EXTRA"))), "{key}_EXTRA");
+            for spelling in [key.to_owned(), key.to_ascii_lowercase()] {
+                assert!(!affects_blobs(OsStr::new(&spelling)), "{spelling}");
+                for value in ["0", "1", "3", "off"] {
+                    let mut changed = base.clone();
+                    changed.env.extend(blob_env([(OsString::from(&spelling), OsString::from(value))].into_iter()));
+                    assert_eq!(base.identity(), changed.identity(), "{spelling}={value}");
+                    assert_eq!(decode(&bytes, &changed.identity()).unwrap().get(&name(1)), Some(&name(2)));
+                }
+            }
         }
     }
 
