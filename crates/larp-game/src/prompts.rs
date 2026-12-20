@@ -1436,7 +1436,7 @@ mod tests {
         let selected = |layout: KeyCapLayout, button: u8, available| {
             let number = super::PAD_ICONS[usize::from(button)];
             let mut names = super::LOOKS.map(|style| icon_class(alternate_platform(style), number)).to_vec();
-            add_gameplay_caps(&mut names, number, available, 0);
+            add_gameplay_caps(&mut names, number, available, 0, 0);
             names[layout.marker(button)].clone()
         };
 
@@ -1449,7 +1449,7 @@ mod tests {
         let bound = [(PadControl::LeftStick, vec![0x11]), (PadControl::B, vec![b'R'])];
         let keys = super::draw_key_caps(&own, &square, &|c| super::labels_for(Some(&bound), c)).unwrap();
         let looks: [(Option<Style>, &[u8]); 2] = [(None, &own), (Some(Style::KeyCaps), &keys)];
-        let (_, exported) = super::with_alternates(&keys, &looks, None).unwrap();
+        let (_, exported, _) = super::with_alternates(&keys, &looks, None, None).unwrap();
         let available = exported[1].numbers;
         assert_eq!(available & (1 << 16), 0);
         assert_eq!(selected(standard, 5, available), icon_class(alternate_platform(None), 31));
