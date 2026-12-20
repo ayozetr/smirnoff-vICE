@@ -20,6 +20,10 @@ Packages existing builds. Both must carry a build ID of the current commit, from
 of this script.
 .PARAMETER SkipManifestCheck
 For packaging tests with dummy executables only. Requires -SkipBuild.
+.PARAMETER AllowStaleManifest
+For branch builds that are not releases: still run svice.exe shader-key, but
+warn instead of stopping when the embedded translation manifest is stale (the
+shader translator changed and shader-manifest was not run on the game).
 .PARAMETER SkipInstaller
 Builds only portable packages and removes any previous installer from dist.
 .PARAMETER WithLinux
@@ -52,6 +56,7 @@ param(
     [string]$PgoProfdata,
     [string]$Toolchain,
     [switch]$SkipManifestCheck,
+    [switch]$AllowStaleManifest,
     [switch]$Help
 )
 
@@ -410,7 +415,10 @@ if (-not $SkipManifestCheck) {
     Invoke-Build $repo $cleanEnv {
         $PSNativeCommandUseErrorActionPreference = $false
         & $exe shader-key
-        if ($LASTEXITCODE -ne 0) {
+        if ($LASTEXITCODE -ne 0 -and $AllowStaleManifest) {
+            Write-Warning "svice.exe shader-key failed (exit $LASTEXITCODE): the embedded translation manifest is stale. Packaging anyway (-AllowStaleManifest); this build is not a release."
+            $global:LASTEXITCODE = 0
+        } elseif ($LASTEXITCODE -ne 0) {
             throw "svice.exe shader-key failed (exit $LASTEXITCODE). The embedded translation manifest is stale or invalid. Regenerate it with shader-manifest and rebuild svice.exe before packaging."
         }
     }

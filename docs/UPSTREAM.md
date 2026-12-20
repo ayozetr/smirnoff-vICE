@@ -46,6 +46,6 @@ smirnoff-vICE starts from VODKA v0.8.1 (commit `da4549a`), itself a fork of larp
 
 1. Fetch the pull request's diff (`gh pr diff N -R skuza-oss/vodka`) and try `git apply --check` on `linux-prs`.
 2. On a conflict, fetch the pull request's head into a temporary ref and apply with `git apply -3`; delete the ref afterwards and never push it.
-3. State the shader cache impact: any change under `crates/larp-shader` changes the translator digest and rebuilds every cache once. Keep the hash salts in `shader_cache.rs` as they are. It also leaves the embedded translation manifest (`crates/larp-shader/translation/`) stale: branch builds skip that check, but a release must regenerate it from the game's shaders with `svice.exe shader-manifest` first. The VODKA v0.8.1 manifest is stale since #4573 and #4534.
+3. State the shader cache impact: any change under `crates/larp-shader` changes the translator digest and rebuilds every cache once. Keep the hash salts in `shader_cache.rs` as they are. It also leaves the embedded translation manifest (`crates/larp-shader/translation/`) stale: branch builds only warn about it (`-AllowStaleManifest`), but a release must regenerate it from the game's shaders with `svice.exe shader-manifest` first. The VODKA v0.8.1 manifest is stale since #4573 and #4534.
 4. One commit per topic, with the author and the pull request number. Add it to the table above and to the changelog.
 5. Push `linux-prs`, then rebase `rename-svice` on it. The `Build` workflow packages both.

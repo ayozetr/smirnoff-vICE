@@ -91,11 +91,12 @@ jobs:
       # Branch builds are not releases: a shader translator change leaves
       # the embedded translation manifest stale until it is regenerated from
       # the game's shaders with `svice.exe shader-manifest`, which CI cannot
-      # do. The runtime then keys the shader cache from the translator's
-      # sources, as it does for custom settings.
+      # do. -AllowStaleManifest still runs the check but only warns. The
+      # runtime then keys the shader cache from the translator's sources,
+      # as it does for custom settings.
       - name: Build svice.exe, the launcher and both packages
         run: >-
-          .\scripts\build-release.ps1 -SkipInstaller -WithLinux -SkipManifestCheck
+          .\scripts\build-release.ps1 -SkipInstaller -WithLinux -AllowStaleManifest
           -LinuxLauncher "${{ runner.temp }}\linux-launcher\larp-launcher"
           -LinuxLauncherSha256 "${{ needs.linux-launcher.outputs.sha256 }}"
           -BuildId "${{ needs.linux-launcher.outputs.build-id }}"
