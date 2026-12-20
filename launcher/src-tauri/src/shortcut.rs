@@ -134,8 +134,11 @@ mod tests {
 
     fn fixture() -> (tempfile::TempDir, PathBuf) {
         let desktop = tempfile::tempdir().unwrap();
-        let exe = desktop
-            .path()
+        // The CI runner's temp folder is an 8.3 short name (RUNNER~1), and a
+        // shell link stores the long path, so name the launcher by its long path.
+        let long = fs::canonicalize(desktop.path()).unwrap();
+        let long = long.to_string_lossy();
+        let exe = PathBuf::from(long.strip_prefix(r"\\?\").unwrap_or(&long).to_owned())
             .join("Portable VODKA 日本語")
             .join("svice-launcher.exe");
         fs::create_dir(exe.parent().unwrap()).unwrap();
