@@ -587,7 +587,7 @@ mod tests {
         assert!(values.is_empty());
         assert_eq!(config.profiles["Profile 2"].settings["frame_rate"], "40");
         assert!(!config.profiles.contains_key("Default"));
-        assert_eq!(Config::load(base).unwrap(), config);
+        assert_eq!(Config::load(base).unwrap(), as_loaded(&config));
         let (config, values) = edit(base, config, Action::Select("Profile 2".into())).unwrap();
         assert_eq!(values["frame_rate"], "40");
 
