@@ -30,6 +30,9 @@
 - Keep a key for pad X at the wheel when Space is the handbrake (VODKA #2868, by 60un), and draw a mouse icon for prompts on mouse buttons (VODKA #4460, by AAsobu).
 - Add `LARP_RAW_PAD_KEYS=1`: with Num Lock on, number-pad keys press controller buttons (Num2 A, Num6 B, Num4 X, Num8 Y, Num5 D-pad right, Num7/Num9 LB/RB) for story prompts that ignore every other key (VODKA #3782, by sanleesam).
 
+### Security
+- Update the launcher's `zip` crate from 4.6 to 9.10, which fixes three advisories in ZIP parsing: entries whose two headers disagree (critical), unbounded symlink targets and AES entries cut short. The launcher reads ZIP archives for updates and runtimes.
+
 ### Shaders
 - Comparison samplers replace their reduction type instead of OR-ing it, so a minimum-reduction shadow sampler no longer becomes a maximum one (VODKA #4573, by VGLALALA).
 - Mesh programs whose loop reaches the iteration limit leave through the loop's own exit, so they no longer skip `SetMeshOutputCounts` and hang the GPU (VODKA #4534, by Bungeetaco).

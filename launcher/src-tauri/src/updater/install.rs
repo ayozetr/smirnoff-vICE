@@ -21,7 +21,9 @@ pub(super) fn unpack(archive_file: File, rollback: Option<&str>) -> Result<Packa
         if member.is_dir() {
             continue;
         }
-        let Some(rel) = allowed_release_entry(member.name()) else {
+        // zip 9 decodes the name on request and reports a bad one as an error.
+        let name = member.name().context("Reading ZIP entry name")?.into_owned();
+        let Some(rel) = allowed_release_entry(&name) else {
             continue;
         };
         ensure!(
