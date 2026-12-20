@@ -33,6 +33,8 @@
 ### Security
 - Update the launcher's `zip` crate from 4.6 to 9.10, which fixes three advisories in ZIP parsing: entries whose two headers disagree (critical), unbounded symlink targets and AES entries cut short. The launcher reads ZIP archives for updates and runtimes.
 
+- The launcher checks for and downloads updates from GitHub only. VODKA's fallback mirror pointed at a git.gtahub.st account this project does not own, so anyone registering that name could have offered the launcher an update.
+
 ### Shaders
 - Comparison samplers replace their reduction type instead of OR-ing it, so a minimum-reduction shadow sampler no longer becomes a maximum one (VODKA #4573, by VGLALALA).
 - Mesh programs whose loop reaches the iteration limit leave through the loop's own exit, so they no longer skip `SetMeshOutputCounts` and hang the GPU (VODKA #4534, by Bungeetaco).
