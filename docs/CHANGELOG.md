@@ -13,6 +13,7 @@
 - Add a Native Wayland option for Proton (VODKA #4239, by notanhour) and an opt-in to play through Gamescope (VODKA #3420, by hodenbaer).
 - Check memory, swap, `vm.max_map_count` and the open-file limit more strictly, and raise the soft open-file limit in `linux/run.sh` (VODKA #3944, by MarcosRiper).
 - Recover truncated exit codes and keep Proton's `last-run.log` and crash records in Linux diagnostics (VODKA #4122, by MarcosRiper), and recover the shader preparation summary from `LARP_LOG_FILE` (VODKA #4584, by openmubr).
+- Add `LARP_GL_CACHE_GUARD=1`: `linux/run.sh` keeps a copy of the NVIDIA shader cache after each clean run and puts it back after a crash, so one crash no longer costs minutes of recompiling (VODKA #4741, by JoaoPauluu).
 - Report the NVIDIA driver version in the launcher's System page.
 - Do not stop the game when Proton's `ws2_32.dll` lacks `GetAddrInfoExA` or `WSAConnectByList`. Both calls now return `WSAEOPNOTSUPP` (adapted from VIne-xmem, by Tim van Oudheusden).
 
@@ -21,6 +22,8 @@
 - Add `LARP_KEPT_TRIM_LARGEST=1`: when kept textures must give memory back, the largest of the 32 oldest leaves first, so fewer textures are streamed back in (adapted from larp-gtx-edition, by Ozan Balci).
 - Recheck the kept-texture limit after a budget refresh in the same frame (VODKA #4381, by justlacia).
 - Keep DLSS Super Resolution resident by default instead of re-creating it on a Ray Reconstruction fallback, which froze smaller cards for seconds; `LARP_DLSS_KEEP_SR=auto` restores the 0.8.0 behaviour (VODKA #4412, by ESPNex).
+- Tune card memory for 12 GB cards (alias-pool sharing up to 12 GiB, a faster reaction to pressure) and the translator thread priorities, which fixes stutter late in a session; `LARP_ALIAS_FIX=1` also keeps depth pages apart in the tiled alias pool (VODKA #4638, by JD-Espinoza).
+- An overflowing `LARP_KEPT_MIPS_MB` falls back to automatic sizing instead of a tiny cap (VODKA #4689, by justlacia).
 - Both new variables are off unless set and leave the pipeline cache as it is.
 
 ### Controls
@@ -29,15 +32,30 @@
 - Show the flight keys in pilot prompts: W/S throttle, Shift/Ctrl pitch, Q/E yaw, G landing gear (VODKA #3940, by rinsrevenge).
 - Keep a key for pad X at the wheel when Space is the handbrake (VODKA #2868, by 60un), and draw a mouse icon for prompts on mouse buttons (VODKA #4460, by AAsobu).
 - Add `LARP_RAW_PAD_KEYS=1`: with Num Lock on, number-pad keys press controller buttons (Num2 A, Num6 B, Num4 X, Num8 Y, Num5 D-pad right, Num7/Num9 LB/RB) for story prompts that ignore every other key (VODKA #3782, by sanleesam).
+- Changing or resetting one key in F10 no longer flips the inferred pad layout of an older `bindings.ini`, so Shift stops jumping on Standard (VODKA #4716, by rdj415); a remapped key without its own icon keeps the pad picture instead of showing one key for two actions (VODKA #4704, by rdj415).
 
 ### Security
 - Update the launcher's `zip` crate from 4.6 to 9.10, which fixes three advisories in ZIP parsing: entries whose two headers disagree (critical), unbounded symlink targets and AES entries cut short. The launcher reads ZIP archives for updates and runtimes.
 
 - The launcher checks for and downloads updates from GitHub only. VODKA's fallback mirror pointed at a git.gtahub.st account this project does not own, so anyone registering that name could have offered the launcher an update.
 
+### Picture and settings
+- Hold the title settings that break the picture: sun RT shadows at Low (hair glowed in sunlight), and tree, imposter, thin-surface light and RT local shadow quality at the title's own value. Tree tessellation stays off unless set, since it made trees flicker and cost GPU time. `LARP_ULTRA_HOLDS=0` lifts every hold, and each has its own switch (VODKA #4594, by VGLALALA).
+- Give strand hair the sun's tiled shadows at `rt_local_shadows` Low, so hair lit from behind no longer glows (VODKA #4595, by VGLALALA).
+- `LARP_UPSCALER_SCALE` also takes the mode words (`quality`, `balanced`, `performance` and the rest), not only a number (VODKA #4642, by tckqt, after hajrs).
+- **Skip intro videos** also skips the Bink intro movie (VODKA #4673, by VGLALALA).
+
 ### Shaders
 - Comparison samplers replace their reduction type instead of OR-ing it, so a minimum-reduction shadow sampler no longer becomes a maximum one (VODKA #4573, by VGLALALA).
 - Mesh programs whose loop reaches the iteration limit leave through the loop's own exit, so they no longer skip `SetMeshOutputCounts` and hang the GPU (VODKA #4534, by Bungeetaco).
+- Decode the G-buffer specular in the material mask replacement as the title does (VODKA #4684, by fromthemoonx).
+- Draws in shadow cascades wait for their pipeline instead of being skipped while it compiles, so far shadows are no longer missing after a shader rebuild (VODKA #4661, by VGLALALA).
+
+### Fixes
+- Crash records from several threads no longer interleave in `crashes.log` (VODKA #4641, by tckqt, after HombaGay420).
+- The launcher no longer says Ready to play when the game file check fails (VODKA #4729, by hodenbaer).
+- Split barriers are kept with `LARP_BARRIER_MERGE=0` (VODKA #4719, by manustik), and pipeline lists saved with a UTF-8 signature keep their first entry (VODKA #4686, by justlacia).
+- Two CI checks inherited from VODKA pass again: release evidence with short Windows temp paths (VODKA #4730) and ShellCheck on the Linux launcher test (VODKA #3307), both by hodenbaer.
 
 ### Project
 - The files are renamed: the runtime is `svice.exe`, the launcher `svice-launcher` (`svice-launcher.exe` on Windows), and the packages `svice-win64.zip` and `svice-linux-x86_64.tar.gz`, whose top folder is `svice/`. On Linux, settings, saves, the prefix and caches go in `svice` folders (`~/.config/svice`, `~/.local/share/svice`, `~/.cache/svice`); while those do not exist, existing `vodka` folders keep being used, so nothing has to be moved.

@@ -76,7 +76,7 @@ A starting point for a 12 GB NVIDIA card at 1080p:
 ```bash
 export LARP_RESOLUTION=1920x1080
 export LARP_UPSCALER=dlss
-export LARP_UPSCALER_SCALE=0.5   # a number: 0.67 quality (the Series S default), 0.58 balanced, 0.5 performance
+export LARP_UPSCALER_SCALE=performance   # or a number: 0.67 quality (the Series S default), 0.58 balanced, 0.5 performance
 export LARP_FRAME_RATE=60
 ```
 

@@ -28,6 +28,16 @@ smirnoff-vICE starts from VODKA v0.8.1 (commit `da4549a`), itself a fork of larp
 | VODKA #4584 | openmubr | Linux shader preparation summary recovered from `LARP_LOG_FILE` |
 | VODKA #4573 | VGLALALA | Comparison samplers keep their reduction type (shadow filtering) |
 | VODKA #4534 | Bungeetaco | Mesh loops at the iteration limit no longer hang the GPU |
+| VODKA #4642 | tckqt (after hajrs, #1271) | `LARP_UPSCALER_SCALE` takes the mode words too |
+| VODKA #4594, #4595 | VGLALALA | Holds the title settings that break the picture; tree tessellation off unless set; sun shadows for strand hair |
+| VODKA #4661 | VGLALALA | Shadow draws wait for their pipeline instead of being skipped |
+| VODKA #4638 | JD-Espinoza | Late-session stutter on 12 GB cards; `LARP_ALIAS_FIX` |
+| VODKA #4716, #4704 | rdj415 | F10 rebinds keep the pad layout; prompt icons for remapped keys |
+| VODKA #4684 | fromthemoonx | Material mask specular decoded as the title does |
+| VODKA #4673 | VGLALALA | Skip intro videos also skips the Bink intro |
+| VODKA #4741 | JoaoPauluu | Opt-in `LARP_GL_CACHE_GUARD=1`: NVIDIA shader cache snapshot around unclean exits |
+| VODKA #4730, #3307 | hodenbaer | Two inherited CI failures |
+| VODKA #4719, #4686, #4689, #4641, #4729 | manustik, justlacia, tckqt (after HombaGay420), hodenbaer | Small runtime and launcher fixes |
 | larp-gtx-edition `1d37057`, `532e234` | Ozan Balci | `LARP_TIGHT_RESERVE` and `LARP_KEPT_TRIM_LARGEST` |
 | VIne-xmem `b8d4653` | Tim van Oudheusden | Fallback when Wine lacks `GetAddrInfoExA` |
 
@@ -39,6 +49,10 @@ smirnoff-vICE starts from VODKA v0.8.1 (commit `da4549a`), itself a fork of larp
 | VODKA #4486 | Rewrites the prompt icon generation that #3940 also changes; needs a manual merge and a playtest |
 | VODKA #1033 | Out of date; #2868 covers the same case |
 | VODKA #4580, #4497, #4554 | Conflict with this tree and help little on NVIDIA (motion blur with frame generation, F8 camera, an opt-in Wine alias) |
+| VODKA #4611 | Conflicts with #4638, which already moves the alias-pool sharing threshold to 12 GiB |
+| VODKA #4476 | The reviewer asked for changes |
+| VODKA #4713, #4615, #4608, #4617 | Prefer GE-Proton over Experimental; tune the Series X profile; WDDM paging on Windows; card memory on AMD |
+| VODKA #4727, #4666, #4631 | A 5,600-line CPU-side rework (the test machine is GPU-bound); first person and a keyboard gas ramp, larger features to look at later |
 | FSR frame generation, Anti-Lag 2 and XeSS pull requests | Aimed at AMD and Intel; NVIDIA cards use DLSS |
 | linux-native (Vulkan) | A separate engine, not a patch; about 20 FPS on an RTX 3060 against about 28 here |
 | [AmericasLauncher](https://github.com/isaac-btw/AmericasLauncher) and [its Linux edition](https://github.com/isaac-btw/AmericasLauncher-linux) | A Windows launcher (C#) that builds and starts several layers; on Linux it runs under Wine, and its one Linux runner is a script with one person's paths. This project has its own launcher |
