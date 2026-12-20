@@ -4,7 +4,6 @@ on:
   pull_request:
     paths:
       - 'AGENTS.md'
-      - 'CLAUDE.md'
       - 'CONTRIBUTING.md'
       - '.github/pull_request_template.md'
       - '.github/workflows/agent-checks.yml'
