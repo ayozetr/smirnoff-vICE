@@ -88,13 +88,13 @@ jobs:
         with:
           name: linux-launcher
           path: ${{ runner.temp }}\linux-launcher
+      # Branch builds are not releases: a shader translator change leaves
+      # the embedded translation manifest stale until it is regenerated from
+      # the game's shaders with `svice.exe shader-manifest`, which CI cannot
+      # do. The runtime then keys the shader cache from the translator's
+      # sources, as it does for custom settings.
       - name: Build svice.exe, the launcher and both packages
         run: >-
-          # Branch builds are not releases: a shader translator change leaves
-          # the embedded translation manifest stale until it is regenerated
-          # from the game's shaders with `svice.exe shader-manifest`, which CI
-          # cannot do. The runtime then keys the shader cache from the
-          # translator's sources, as it does for custom settings.
           .\scripts\build-release.ps1 -SkipInstaller -WithLinux -SkipManifestCheck
           -LinuxLauncher "${{ runner.temp }}\linux-launcher\larp-launcher"
           -LinuxLauncherSha256 "${{ needs.linux-launcher.outputs.sha256 }}"
