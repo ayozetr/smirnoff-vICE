@@ -1,0 +1,51 @@
+# Upstream work in smirnoff-vICE
+
+smirnoff-vICE starts from VODKA v0.8.1 (commit `da4549a`), itself a fork of larp. Fixes from VODKA's open pull requests and from other GPL-3.0 forks are brought in one topic at a time, each with credit in its commit, in [CHANGELOG.md](../CHANGELOG.md) and in the README.
+
+## Brought in
+
+| Source | Author | What it does |
+|---|---|---|
+| VODKA #3844 | HombaGay420 | Ends the title with `ExitProcess` under Wine so the NVIDIA driver keeps its shader disk cache |
+| VODKA #2769 | eth0ws | 2 GiB NVIDIA shader heap under Proton through `DXVK_NVAPI_DRS_SETTINGS` |
+| VODKA #2680 | HombaGay420 | A held key no longer flips automatic prompts to key caps |
+| VODKA #3952 | MarcosRiper | LarpCity's Linux GPU environment defaults and Proton vkd3d checks |
+| VODKA #4381 | justlacia | Rechecks the kept-texture limit after a same-frame budget refresh |
+| VODKA #3724 | ripsnortntear | The screen does not blank while playing |
+| VODKA #4239 | notanhour | Native Wayland option for Proton |
+| VODKA #3420 | hodenbaer | Opt-in Gamescope for Play |
+| VODKA #3944 | MarcosRiper | Stricter memory and open-file limit checks on Linux |
+| VODKA #4257 | felipe222 | `linux/fullscreen.py` fills the monitor (Wine's console window is left alone here) |
+| VODKA #3205 | Hinterhaeltiger | The desktop does not lock the screen while Play runs |
+| VODKA #4122 | MarcosRiper | Truncated exit codes and Proton crash records in Linux diagnostics |
+| VODKA #4070 | hodenbaer | Pinned DXC for the shader pack in CI |
+| VODKA #2522 | troyhayes | Keeps the last good on-foot pad layout, so prompts and keys stop flipping between Standard and Classic |
+| VODKA #3940 | rinsrevenge | Flight key caps in pilot prompts |
+| VODKA #2868 | 60un | A key for pad X at the wheel when Space is the handbrake |
+| VODKA #4460 | AAsobu | Mouse icon for prompts on mouse buttons |
+| VODKA #3782 | sanleesam | Opt-in `LARP_RAW_PAD_KEYS=1`: number-pad keys press controller buttons |
+| VODKA #4412 | ESPNex | DLSS Super Resolution stays resident by default |
+| VODKA #4584 | openmubr | Linux shader preparation summary recovered from `LARP_LOG_FILE` |
+| VODKA #4573 | VGLALALA | Comparison samplers keep their reduction type (shadow filtering) |
+| VODKA #4534 | Bungeetaco | Mesh loops at the iteration limit no longer hang the GPU |
+| larp-gtx-edition `1d37057`, `532e234` | Ozan Balci | `LARP_TIGHT_RESERVE` and `LARP_KEPT_TRIM_LARGEST` |
+| VIne-xmem `b8d4653` | Tim van Oudheusden | Fallback when Wine lacks `GetAddrInfoExA` |
+
+## Left out, and why
+
+| Source | Reason |
+|---|---|
+| VODKA #4378 | Rewrites the same trim function as #4381 |
+| VODKA #4486 | Rewrites the prompt icon generation that #3940 also changes; needs a manual merge and a playtest |
+| VODKA #1033 | Out of date; #2868 covers the same case |
+| VODKA #4580, #4497, #4554 | Conflict with this tree and help little on NVIDIA (motion blur with frame generation, F8 camera, an opt-in Wine alias) |
+| FSR frame generation, Anti-Lag 2 and XeSS pull requests | Aimed at AMD and Intel; NVIDIA cards use DLSS |
+| linux-native (Vulkan) | A separate engine, not a patch; about 20 FPS on an RTX 3060 against about 28 here |
+
+## How to bring in the next one
+
+1. Fetch the pull request's diff (`gh pr diff N -R skuza-oss/vodka`) and try `git apply --check` on `linux-prs`.
+2. On a conflict, fetch the pull request's head into a temporary ref and apply with `git apply -3`; delete the ref afterwards and never push it.
+3. State the shader cache impact: any change under `crates/larp-shader` changes the translator digest and rebuilds every cache once. Keep the hash salts in `shader_cache.rs` as they are.
+4. One commit per topic, with the author and the pull request number. Add it to the table above and to the changelog.
+5. Push `linux-prs`, then rebase `rename-svice` on it. The `Build` workflow packages both.

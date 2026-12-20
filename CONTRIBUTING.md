@@ -1,4 +1,6 @@
-# Contributing to VODKA
+# Contributing to smirnoff-vICE
+
+smirnoff-vICE is a fork of VODKA v0.8.1 focused on NVIDIA cards under Proton. Report problems and send pull requests to [ayozetr/smirnoff-vICE](https://github.com/ayozetr/smirnoff-vICE). A fix that also applies to VODKA is best sent there too, so both projects keep it; this project then brings it in with credit (see [docs/UPSTREAM.md](docs/UPSTREAM.md)).
 
 The most useful contribution is a problem you can reproduce and a change someone else can verify. A good report, independent test or confirmation that a bug is fixed on the latest release can save as much review time as a patch.
 
@@ -42,4 +44,4 @@ Repeat the implementation and review bullets for each model involved. For AI rev
 
 Disclosure is self-reported. The [offline checks](evals/README.md) exercise formatting with examples. The [verification digest](docs/development/agents.md) is read-only. Maintainers review scope and evidence individually. No PR limits, size labels or automatic disclosure checks are active.
 
-Hardware coverage is NVIDIA RTX and AMD RX 6000+ with at least 8 GB VRAM. Describe the supported portion of a mixed change and identify any hardware you could not verify.
+Hardware coverage is NVIDIA RTX under Proton first; AMD RX 6000+ and Windows keep working as in VODKA but are tested less. Use at least 8 GB VRAM. Describe the supported portion of a mixed change and identify any hardware you could not verify.

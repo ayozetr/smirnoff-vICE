@@ -13,7 +13,11 @@ All the changes are aimed at NVIDIA GPUs under Proton, tested on an RTX 3060 12 
 - **Faster launches on NVIDIA under Proton.** The title ends with `ExitProcess` under Wine, so the driver keeps its shader disk cache instead of rebuilding about 7,000 pipelines on every launch.
 - **2 GiB NVIDIA shader heap under Proton**, set through `DXVK_NVAPI_DRS_SETTINGS`.
 - **Linux GPU environment defaults** from LarpCity's Linux scripts: NVIDIA NVAPI, device filters, an isolated shader disk cache and Proton vkd3d checks.
-- **Keyboard prompts** switch to key caps only on a new key press, not while a key is held.
+- **Keyboard prompts that match the keys.** Prompts and actions no longer flip between the Standard and Classic layouts, a held key no longer switches prompts to key caps, pilot prompts show the flight keys (W/S throttle, Shift/Ctrl pitch, Q/E yaw, G gear), the wheel keeps a key for pad X and mouse-button prompts show a mouse.
+- **Number-pad keys for stuck prompts.** With `LARP_RAW_PAD_KEYS=1` (and Num Lock on), Num2, Num6, Num4 and Num8 press the controller's A, B, X and Y for prompts that ignore every other key.
+- **Linux desktop fixes:** the game fills the monitor without taking Wine's console window with it, the screen does not lock or blank while playing, a Native Wayland option and opt-in Gamescope, stricter memory checks, and Proton crash records in diagnostics.
+- **Shader translator fixes** for shadow samplers and for a mesh loop that could hang the GPU.
+- **smirnoff-vICE throughout:** the launcher, its shortcut, the F9 and F10 panels, the game window and the startup messages, in the Smirnoff Ice colours. The launcher also reports the NVIDIA driver version on Linux.
 - **No crash when Wine lacks a Winsock export.** Proton's `ws2_32.dll` has no `GetAddrInfoExA` or `WSAConnectByList`; the layer now returns an error instead of stopping the game.
 - **Opt-in VRAM tuning for 12 GB cards:**
 
@@ -49,7 +53,7 @@ A starting point for a 12 GB NVIDIA card at 1080p:
 ```bash
 export LARP_RESOLUTION=1920x1080
 export LARP_UPSCALER=dlss
-export LARP_UPSCALER_SCALE=performance
+export LARP_UPSCALER_SCALE=0.5   # a number: 0.67 quality (the Series S default), 0.58 balanced, 0.5 performance
 export LARP_FRAME_RATE=60
 ```
 
@@ -66,7 +70,7 @@ If smirnoff-vICE is useful to you, you can support it on [Ko-fi](https://ko-fi.c
 smirnoff-vICE is licensed under **GPL-3.0-or-later**. It is a modified version of VODKA v0.8.1, itself a fork of larp; all the changes are listed in the git history. Third-party source keeps its upstream notices. Each binary release must come with access to the complete corresponding source for that exact build. See [LICENSE](LICENSE).
 
 - **VODKA** and its contributors provided the source base for this project (v0.8.1).
-- Pull requests to VODKA by **HombaGay420** (#3844, #2680), **eth0ws** (#2769), **MarcosRiper** (#3952) and **justlacia** (#4381) are included.
+- Pull requests to VODKA by **HombaGay420** (#3844, #2680), **eth0ws** (#2769), **MarcosRiper** (#3952, #3944, #4122), **justlacia** (#4381), **ripsnortntear** (#3724), **notanhour** (#4239), **hodenbaer** (#3420, #4070), **felipe222** (#4257), **Hinterhaeltiger** (#3205), **troyhayes** (#2522), **rinsrevenge** (#3940), **60un** (#2868), **AAsobu** (#4460), **sanleesam** (#3782), **ESPNex** (#4412), **openmubr** (#4584), **VGLALALA** (#4573) and **Bungeetaco** (#4534) are included. [docs/UPSTREAM.md](docs/UPSTREAM.md) lists what each one does and what was left out.
 - **larp-gtx-edition**, by Ozan Balci (GPL-3.0), provided the VRAM tuning behind `LARP_TIGHT_RESERVE` and `LARP_KEPT_TRIM_LARGEST`.
 - **VIne-xmem**, by Tim van Oudheusden (GPL-3.0), provided the `GetAddrInfoExA` fallback.
 
