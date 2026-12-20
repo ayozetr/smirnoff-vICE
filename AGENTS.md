@@ -8,7 +8,7 @@ Make the problem reproducible and keep the change easy to review. For a local ch
 - Read [CONTRIBUTING.md](CONTRIBUTING.md) before proposing a PR. Follow the [architecture map](docs/development/architecture.md) to the producer and every affected consumer. Prefer the smallest fix that covers the actual failure.
 - Delegate independent implementation and verification in parallel when useful and allowed. Give each worker a distinct scope, checkout, constraints and concrete acceptance checks. The coordinator owns integration, decisions and final proof. Keep one owner for hardware, deployment and timing measurements.
 - For a risky change, request a focused independent review. Resolve findings against the code and evidence. Stop on nits. Recheck only changed behavior and open findings. Three rounds normally suffice. Escalate a remaining blocker with its reproduction.
-- Use [project skills](docs/development/agents.md) for recurring tasks. A skill name grants no extra permissions. Respect the user's scope for commits, remote actions, publishing and installs. Default to a human merge.
+- Respect the user's scope for commits, remote actions, publishing and installs. Default to a human merge.
 
 ## Protect users and prove the change
 

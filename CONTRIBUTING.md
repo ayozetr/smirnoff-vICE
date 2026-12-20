@@ -42,6 +42,6 @@ No AI assistance used.
 
 Repeat the implementation and review bullets for each model involved. For AI review of human code use `- Implementation: Human` with a review line. If your tool hides the model, use `Unknown model via Codex` with your actual harness. Omit unused review lines. An optional `- Human verification: ...` bullet records only checks a person performed. Put automated checks under How to verify.
 
-Disclosure is self-reported. The [offline checks](evals/README.md) exercise formatting with examples. The [verification digest](docs/development/agents.md) is read-only. Maintainers review scope and evidence individually. No PR limits, size labels or automatic disclosure checks are active.
+Disclosure is self-reported. Pull requests are reviewed by hand for scope and evidence; there are no PR limits, size labels or automatic disclosure checks.
 
 Hardware coverage is NVIDIA RTX under Proton first; AMD RX 6000+ and Windows keep working as in VODKA but are tested less. Use at least 8 GB VRAM. Describe the supported portion of a mixed change and identify any hardware you could not verify.

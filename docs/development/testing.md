@@ -10,7 +10,7 @@ From the repository root in PowerShell, choose the checks that exercise the affe
 | Runtime and CLI | `.\scripts\check.ps1 -Scope Runtime` |
 | Launcher | `.\scripts\check.ps1 -Scope Launcher` installs locked dependencies, runs frontend tests and builds the UI before Tauri tests. |
 | Packaging | `.\scripts\tests\build-release.ps1` uses temporary fixtures. |
-| Agent workflows | `node --test scripts/tests/pr-*.test.mjs evals/*.test.mjs` with Node 24. See [agent evaluations](../../evals/README.md). |
+| Regression and outcome scripts | `node --test scripts/tests/pr-outcomes.test.mjs scripts/tests/pr-regressions.test.mjs` with Node 24. |
 | Integrated candidate | `.\scripts\check.ps1` plus packaging and any relevant hardware checks. |
 
 Use the pinned toolchain and locked dependencies. Add `--offline` when dependencies are available. Keep separate Cargo targets per checkout. Check warnings, ignored tests and the actual binary identity. Check new files separately from tracked diffs.
