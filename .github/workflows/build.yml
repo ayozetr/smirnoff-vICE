@@ -6,7 +6,8 @@ on:
   workflow_dispatch:
   push:
     branches-ignore:
-      - main
+      # Dependabot's update branches are checked by their pull requests.
+      - 'dependabot/**'
 
 permissions:
   contents: read

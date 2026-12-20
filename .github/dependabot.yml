@@ -1,0 +1,16 @@
+# Weekly updates for the GitHub Actions used by the workflows, in one
+# pull request. Cargo and npm are left to security alerts: a crate update
+# in the shader translator's lock closure would rebuild every shader cache,
+# and lock file churn would stop VODKA pull requests from applying.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns:
+          - '*'
+    commit-message:
+      prefix: ci
