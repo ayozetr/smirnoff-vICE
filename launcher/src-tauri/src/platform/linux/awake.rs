@@ -27,7 +27,7 @@ fn inhibit(bus: Builder<'_>) -> Result<Awake> {
             PATH,
             Some(SERVICE),
             "Inhibit",
-            &("VODKA", "Game running"),
+            &("smirnoff-vICE", "Game running"),
         )
         .context("Asking the desktop to keep the screen unlocked")?;
     Ok(Awake {
@@ -67,7 +67,7 @@ mod tests {
         let desktop = desktop.join().unwrap();
         assert_eq!(
             receive.try_recv().unwrap(),
-            ("VODKA".into(), "Game running".into())
+            ("smirnoff-vICE".into(), "Game running".into())
         );
         let (closed, wait) = mpsc::channel();
         thread::spawn(move || {

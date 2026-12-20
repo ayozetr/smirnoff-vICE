@@ -199,7 +199,14 @@ def process_alive(pid):
         return False
     except PermissionError:
         return True
-    return True
+    # A process that has exited stays a zombie until its parent reaps it; the
+    # launcher reaps the game only after this helper lets go, so count it gone.
+    try:
+        with open("/proc/%d/stat" % pid, "rb") as handle:
+            state = handle.read().rsplit(b")", 1)[1].split()[0]
+    except (OSError, IndexError):
+        return True
+    return state not in (b"Z", b"X")
 
 
 def is_console_host(pid):
@@ -257,6 +264,14 @@ def main():
                         help="seconds between checks")
     parser.add_argument("--quiet", action="store_true")
     args = parser.parse_args()
+    # Let go of descriptors inherited from the launcher (its runner lease among
+    # them), so the launcher never waits on this helper.
+    for name in os.listdir("/proc/self/fd"):
+        if int(name) > 2:
+            try:
+                os.close(int(name))
+            except OSError:
+                pass
 
     patterns = [p.strip().lower() for p in args.klass.split("|") if p.strip()]
     excludes = [p.strip().lower() for p in args.exclude.split("|") if p.strip()]
