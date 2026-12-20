@@ -1,5 +1,6 @@
 //! Exports the two data symbols the D3D12 loader reads to pick the Agility
-//! SDK's runtime (`src/agility.rs`), and compiles the replacement shaders.
+//! SDK's runtime (`src/agility.rs`), compiles the replacement shaders and
+//! embeds the Windows version resource.
 //!
 //! The replacement shaders (`shaders/replace/`, its `README.md`) are loaded
 //! by the layer from `target/shader-replace/`, compiled. They are compiled
@@ -39,6 +40,30 @@ fn main() {
     }
     replacements();
     build_id();
+    version_resource();
+}
+
+/// Gives svice.exe a Windows version resource, so Properties > Details names
+/// the product, its author, its version and its licence. Only for Windows
+/// targets; a missing resource compiler warns instead of failing the build.
+fn version_resource() {
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
+        return;
+    }
+    let version = env!("CARGO_PKG_VERSION");
+    let mut res = winresource::WindowsResource::new();
+    res.set("ProductName", "smirnoff-vICE")
+        .set("FileDescription", "smirnoff-vICE: Xbox Series compatibility layer for GTA VI")
+        .set("CompanyName", "ayozetr")
+        .set("LegalCopyright", "smirnoff-vICE by ayozetr, based on VODKA and larp. GPL-3.0-or-later")
+        .set("OriginalFilename", "svice.exe")
+        .set("InternalName", "svice")
+        .set("ProductVersion", version)
+        .set("FileVersion", version)
+        .set("Comments", "https://github.com/ayozetr/smirnoff-vICE");
+    if let Err(err) = res.compile() {
+        println!("cargo:warning=svice.exe version resource not embedded: {err}");
+    }
 }
 
 /// Embeds `VODKA_BUILD_ID` (set by `scripts/build-release.ps1` to the commit
