@@ -45,7 +45,7 @@
 - The NVIDIA Reflex 2 Frame Warp runtime (`nvngx_latewarp.dll` 310.7, NVIDIA-signed, same SHA-256) is served from this repository's `latewarp-310.7` release.
 - The F9 and F10 panels, the shader progress notice, the game window's title, the startup errors and the desktop shortcut say smirnoff-vICE, in its colours, with an "S" mark until the project has a logo.
 - Shader packs are built in CI with the pinned DXC 1.8.2502.11 (VODKA #4070, by hodenbaer); `main` and every working branch are built and packaged as run artifacts.
-- New README, changelog, contributing guide, issue forms and [docs/UPSTREAM.md](docs/UPSTREAM.md), which lists the upstream work brought in and left out.
+- New README, changelog, contributing guide, issue forms and [docs/UPSTREAM.md](UPSTREAM.md), which lists the upstream work brought in and left out.
 
 ## 0.8.1 - Initial import of VODKA v0.8.1
 

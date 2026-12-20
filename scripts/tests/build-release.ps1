@@ -62,7 +62,7 @@ try {
     Set-FixtureFile $lock "version = 4`n[[package]]`n$package"
     Set-FixtureFile 'launcher/package.json' '{"version":"1.2.3"}'
     Set-FixtureFile 'launcher/src-tauri/tauri.conf.json' '{"version":"1.2.3"}'
-    Set-FixtureFile 'CHANGELOG.md' "## Unreleased`n## 1.2.3 - Example"
+    Set-FixtureFile 'docs/CHANGELOG.md' "## Unreleased`n## 1.2.3 - Example"
     $linux = @('linux/setup.sh', 'linux/run.sh', 'linux/common.sh', 'linux/fullscreen.py', 'linux/README.md')
     foreach ($file in $linux) { Set-FixtureFile $file 'fixture' }
     Set-FixtureFile 'linux/build.sh' 'source only'

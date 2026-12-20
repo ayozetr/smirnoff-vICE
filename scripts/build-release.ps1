@@ -7,7 +7,7 @@ compiled into them (apps/larp/build.rs, launcher/src-tauri/build.rs). Before and
 the script checks that both executables carry that ID, so an executable left over from an
 earlier build or another target folder can never be packaged (v0.4.14 shipped a stale
 svice.exe that way). It also refuses a checkout with uncommitted changes and versions that
-disagree between the launcher manifests and CHANGELOG.md.
+disagree between the launcher manifests and docs/CHANGELOG.md.
 .PARAMETER TargetDir
 Cargo output directory. Defaults to CARGO_TARGET_DIR, then the checkout's target directory.
 The launcher is built into <TargetDir>\launcher.
@@ -265,10 +265,10 @@ if (-not $AllowDirty) {
 
 # One version everywhere: the launcher reads its own to offer updates.
 # Supports stable X.Y.Z and SemVer prereleases X.Y.Z-beta.N / X.Y.Z-rc.N (where
-# CHANGELOG.md may already carry the base X.Y.Z section header).
+# docs/CHANGELOG.md may already carry the base X.Y.Z section header).
 $version = Get-LauncherVersion (Join-Path $launcherDir 'src-tauri\Cargo.toml')
 $baseVersion = ($version -split '-', 2)[0]
-$changelogVersion = ([regex]::Match((Get-Content -Raw -LiteralPath (Join-Path $repo 'CHANGELOG.md')), '(?m)^## (\d\S*)')).Groups[1].Value
+$changelogVersion = ([regex]::Match((Get-Content -Raw -LiteralPath (Join-Path $repo 'docs\CHANGELOG.md')), '(?m)^## (\d\S*)')).Groups[1].Value
 $versions = [ordered]@{
     'launcher/src-tauri/Cargo.toml' = $version
     'launcher/src-tauri/Cargo.lock' = Get-LauncherVersion (Join-Path $launcherDir 'src-tauri\Cargo.lock')
@@ -278,7 +278,7 @@ $versions = [ordered]@{
 $mismatches = @($versions.Values | Where-Object { $_ -isnot [string] -or $_ -cne $version })
 $changelogOk = ($changelogVersion -ceq $version) -or ($version -cmatch '-(?:beta|rc)\.\d+$' -and $changelogVersion -ceq $baseVersion)
 if ($version -cnotmatch '^\d+\.\d+\.\d+(?:-(?:beta|rc)\.\d+)?$' -or $mismatches.Count -or -not $changelogOk) {
-    $versions['CHANGELOG.md'] = $changelogVersion
+    $versions['docs/CHANGELOG.md'] = $changelogVersion
     throw "Versions disagree: $(($versions.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ', ')."
 }
 
@@ -542,7 +542,7 @@ $copies = [ordered]@{
     'linux/README.md' = 'linux\README.md'
     'LICENSE' = 'LICENSE'
     'README.md' = 'README.md'
-    'CHANGELOG.md' = 'CHANGELOG.md'
+    'CHANGELOG.md' = 'docs\CHANGELOG.md'
     'scripts/get-runtimes.ps1' = 'scripts\get-runtimes.ps1'
     'licenses/Archivo-OFL.txt' = 'crates\larp-overlay\assets\OFL.txt'
     'licenses/D3D12MA-LICENSE.txt' = 'crates\larp-gpu\d3d12ma\LICENSE.txt'

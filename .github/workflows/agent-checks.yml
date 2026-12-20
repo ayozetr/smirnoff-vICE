@@ -15,7 +15,6 @@ on:
       - 'apps/larp/**'
       - 'Cargo.*'
       - 'rust-toolchain*'
-      - 'CHANGELOG.md'
       - 'launcher/package.json'
       - 'launcher/src-tauri/Cargo.*'
       - 'launcher/src-tauri/tauri.conf.json'

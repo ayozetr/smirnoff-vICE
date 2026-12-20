@@ -45,10 +45,10 @@ def versions(repo, version):
         else:
             found = [proof.read(path)["version"]]
         require(found == [version], "version: " + file)
-    text = (repo / "CHANGELOG.md").read_text("utf-8-sig")
+    text = (repo / "docs" / "CHANGELOG.md").read_text("utf-8-sig")
     current = re.split(r"(?m)^##[ \t]+", text, maxsplit=2)[1]
-    require(current.split()[0] in (version, version.split("-")[0]), "CHANGELOG.md first heading")
-    hygiene(current, "CHANGELOG.md")
+    require(current.split()[0] in (version, version.split("-")[0]), "docs/CHANGELOG.md first heading")
+    hygiene(current, "docs/CHANGELOG.md")
 
 def clean_build_log(log, pkg):
     # Cargo may warn or ignore unrelated tests. Require the packager's actual
@@ -272,7 +272,9 @@ def release(dist, evidence, output, profile=None):
                 require(proof.sha(source(key)) == proof.sha(proof.local(dist, name)), "stale " + key)
             require(inspect_package(dist / ZIP, pkg["revision"], pkg["version"], True) == pkg, "stale package")
             for name in ("README.md", "CHANGELOG.md", "LICENSE"):
-                require(proof.sha(dist / "svice-win64" / name) == proof.sha(REPO / name), "stale copy " + name)
+                # The changelog lives in docs/ but ships beside the README.
+                source = REPO / ("docs/CHANGELOG.md" if name == "CHANGELOG.md" else name)
+                require(proof.sha(dist / "svice-win64" / name) == proof.sha(source), "stale copy " + name)
         verify_dist()
         installer(dist, pkg)
         checks.append(proof.check(step, "release"))

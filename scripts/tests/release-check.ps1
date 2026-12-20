@@ -86,7 +86,7 @@ class Release(Offline):
         archive = distribution(dist)
         tree = dist / "svice-win64"
         for name in ("README.md", "CHANGELOG.md", "LICENSE"):
-            shutil.copyfile(REPO / name, tree / name)
+            shutil.copyfile(REPO / ("docs/CHANGELOG.md" if name == "CHANGELOG.md" else name), tree / name)
         pack(dist)
         pkg = inspect_package(archive, f.REV, "0.7.8", True)
         def ref(path):
@@ -211,10 +211,11 @@ class Release(Offline):
                 path.write_text(f'{prefix}\nname="{package}"\nversion="{version}"')
             else:
                 proof.atomic(path, dict(version=version))
-        changelog = self.root / "CHANGELOG.md"
+        changelog = self.root / "docs" / "CHANGELOG.md"
+        changelog.parent.mkdir(exist_ok=True)
         changelog.write_text("## 0.7.8 - current\n## 0.7.7 - old \u2014\n", "utf-8")
         versions(self.root, version)
-        for name in [*MANIFESTS, "CHANGELOG.md"]:
+        for name in [*MANIFESTS, "docs/CHANGELOG.md"]:
             with self.subTest(name=name):
                 path = self.root / name
                 original = path.read_bytes()

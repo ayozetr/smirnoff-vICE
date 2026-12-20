@@ -48,7 +48,7 @@ class Collector(Offline):
         dist = self.root / "dist"
         archive = distribution(dist)
         for name in ("README.md", "CHANGELOG.md", "LICENSE"):
-            shutil.copyfile(REPO / name, dist / "svice-win64" / name)
+            shutil.copyfile(REPO / ("docs/CHANGELOG.md" if name == "CHANGELOG.md" else name), dist / "svice-win64" / name)
         pack(dist)
         version = tomllib.loads((REPO / "apps/larp/Cargo.toml").read_text("utf-8"))["package"]["version"]
         candidate = inspect_package(archive, f.REV, version, True)
