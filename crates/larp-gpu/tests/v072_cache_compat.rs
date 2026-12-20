@@ -96,10 +96,12 @@ fn files(dir: &Path) -> Vec<PathBuf> {
 #[test]
 fn translation_inputs() {
     // build() hashes both the translator and shader_cache.rs itself.
+    // smirnoff-vICE 0.9.0 changes the translator on purpose (VODKA #4573 and
+    // #4534), which rebuilds the shader cache once; this pins those inputs.
     pin(
         "translator",
         larp_shader::sources().iter().copied().chain([SHADER]),
-        "5c0cd71f6f1dfd810718e3a999338cfbc9019624ca56540eb37102d1f2e465a9",
+        "885adeb25af72a84e92e7dd2039a6dcb4794ec6ad6a2cbd9ee5606e7f20dbeab",
     );
     // Per-program rules are deliberately excluded from sources().
     let src = repo().join("crates/larp-shader/src/emit");
@@ -497,7 +499,7 @@ f0813cdae4d06a4f837e9302ca1738f4205843138f75688ca9f74b510d03ffe2  e8c962358d862e
 28e2d8de7f754012c678d2fb01d4f98197f3b2a2f2e17742bb7fdf10d6e709ca  eae3498e6553afa8.compute.dxil
 9a06085f1f4e6d55e6c842eb594b0e81b4fed132f7b750e991399568f7235f94  ecbdc68c0c21db6f.compute.dxil
 ea97f235f62c45c0e6a9ff8f7d77b4ecafce891c9738b44e35cc0bd3ae95a008  f0c91b4d2578f5bf.compute.cbvs
-ac3b69f98fd61cd8a626a9383f3727a16c81df44411bde22bb6ead2b270026a6  f0c91b4d2578f5bf.compute.dxil
+5c226477f6810fd8f9b470f75a3c6c2bbe34f083a78fddce4ae9e4de95541adf  f0c91b4d2578f5bf.compute.dxil
 96e9a094a8b6502b3fb389b4111a873eb9cac8d2c67b4ee31ba6169aa9ad7d03  f0c91b4d2578f5bf.compute.srvs
 25c26b541adf19c3eb0d890fea6ea1468dcd9dcfd05ae94db208d44670c3ab00  f0c91b4d2578f5bf.compute.tsrvs
 f17cb8e57c176cce1bea2ec88f95bd281ed8ef18a5480f1c4db6fb2c86e98b3d  f0c91b4d2578f5bf.compute.tuavs

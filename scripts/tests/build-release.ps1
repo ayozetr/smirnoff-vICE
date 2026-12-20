@@ -419,7 +419,10 @@ public class ManifestFixture {
     if ($LASTEXITCODE -or 'svice/svice-launcher' -notin $entries -or
         'svice/licenses/Archivo-OFL.txt' -notin $entries -or
         'svice/licenses/NIS-LICENSE.txt' -notin $entries -or
-        @($entries -like '*launcher*').Count -ne 1 -or @($entries -like '*.py').Count -ne 0 -or
+        @($entries -like '*launcher*').Count -ne 1 -or
+        # linux/fullscreen.py is the only script the package ships (run.sh starts it).
+        @($entries -like '*.py' | Where-Object { $_ -ne 'svice/linux/fullscreen.py' }).Count -ne 0 -or
+        'svice/linux/fullscreen.py' -notin $entries -or
         (Compare-Object @($expected | ForEach-Object { "svice/$_" }) @($entries -like 'svice/shader-replace/*.*'))) {
         throw "Incorrect Linux archive: $entries"
     }
