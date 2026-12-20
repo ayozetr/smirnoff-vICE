@@ -311,7 +311,7 @@ public class ManifestFixture {
         # A successful check with redirected stderr must reach the next gate.
         Set-FixtureFile 'dist/valid-key' 'ok'
         $handle = [IO.File]::Open($setup, 'Open', 'Read', 'None')
-        try { Assert-PackageFailure 'VODKA-Setup\.exe' @{} 2>&1 | Out-Null } finally { $handle.Dispose() }
+        try { Assert-PackageFailure 'svice-Setup\.exe' @{} 2>&1 | Out-Null } finally { $handle.Dispose() }
     } finally {
         Remove-Item -LiteralPath "Env:$sentinel" -ErrorAction SilentlyContinue
         Set-FixtureFile $runtime $id

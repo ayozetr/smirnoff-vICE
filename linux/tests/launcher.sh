@@ -321,12 +321,12 @@ printf 'running\n' > "$LARP_LINUX_CACHE/gl-cache-guard.state"
 GL_LOG=$clean_line LARP_GAME_EXE="$game" bash "$run" 2> "$scratch/notice"
 grep -Fq 'restored' "$scratch/notice"
 # A successful prepare snapshots without a log line.
-GL_COMPILE=p GL_LOG= bash "$run" --prepare fast 'Title %1'
+GL_COMPILE=p GL_LOG='' bash "$run" --prepare fast 'Title %1'
 [[ $(< "$LARP_LINUX_CACHE/gl-cache-guard.state") == clean && $(tail -1 "$glc.clean/entries") == p ]]
 # Unusable settings leave the guard off.
-LARP_LOG_FILE= LARP_GAME_EXE="$game" bash "$run" 2> "$scratch/notice"
+LARP_LOG_FILE='' LARP_GAME_EXE="$game" bash "$run" 2> "$scratch/notice"
 grep -Fq 'needs a VODKA log' "$scratch/notice"
-__GL_SHADER_DISK_CACHE_PATH= LARP_GAME_EXE="$game" bash "$run" 2> "$scratch/notice"
+__GL_SHADER_DISK_CACHE_PATH='' LARP_GAME_EXE="$game" bash "$run" 2> "$scratch/notice"
 grep -Fq 'needs __GL_SHADER_DISK_CACHE_PATH' "$scratch/notice"
 unset LARP_GL_CACHE_GUARD __GL_SHADER_DISK_CACHE_PATH GL_LOG_FILE
 rm -f "$LARP_LINUX_CACHE/last-run.log"

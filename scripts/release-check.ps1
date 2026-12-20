@@ -273,8 +273,8 @@ def release(dist, evidence, output, profile=None):
             require(inspect_package(dist / ZIP, pkg["revision"], pkg["version"], True) == pkg, "stale package")
             for name in ("README.md", "CHANGELOG.md", "LICENSE"):
                 # The changelog lives in docs/ but ships beside the README.
-                source = REPO / ("docs/CHANGELOG.md" if name == "CHANGELOG.md" else name)
-                require(proof.sha(dist / "svice-win64" / name) == proof.sha(source), "stale copy " + name)
+                original = REPO / ("docs/CHANGELOG.md" if name == "CHANGELOG.md" else name)
+                require(proof.sha(dist / "svice-win64" / name) == proof.sha(original), "stale copy " + name)
         verify_dist()
         installer(dist, pkg)
         checks.append(proof.check(step, "release"))
