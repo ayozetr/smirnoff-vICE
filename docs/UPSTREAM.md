@@ -41,11 +41,14 @@ smirnoff-vICE starts from VODKA v0.8.1 (commit `da4549a`), itself a fork of larp
 | VODKA #4580, #4497, #4554 | Conflict with this tree and help little on NVIDIA (motion blur with frame generation, F8 camera, an opt-in Wine alias) |
 | FSR frame generation, Anti-Lag 2 and XeSS pull requests | Aimed at AMD and Intel; NVIDIA cards use DLSS |
 | linux-native (Vulkan) | A separate engine, not a patch; about 20 FPS on an RTX 3060 against about 28 here |
+| [AmericasLauncher](https://github.com/isaac-btw/AmericasLauncher) | A Windows launcher (C#) that builds and starts several layers; this project has its own launcher, and the Linux port was a stalled fork |
+| [foxhound](https://github.com/readmet3xt-lab/foxhound) (VIctory fork for NVIDIA RTX) | Last change 2026-12-03, older than this base. Its measured gains are on the CPU thread that prepares submissions; on the test machine here the GPU is the limit. Its water read-back is already in this tree. Its ambient stand-in is listed below |
 | [Leonida](https://github.com/ItsNotRexed/Leonida) (static recompilation) | A separate design: it recompiles the title and translates its RDNA2 shaders to SPIR-V for its own C++ runtime, and the title did not boot yet when it was reviewed. No code applies here; its public repository is no longer available |
 
 ## Worth reading again later
 
 - **Leonida's notes** on the story save format (JSAV and ASAV containers) and on mapping a keyboard to pad buttons through GameInput, if the launcher ever converts saves or the prompts need another look. Its notes on audio banks and radio stations cover the game's music.
+- **foxhound's ambient stand-in** (`crates/victory-gpu/src/ambient.rs`, after VIctory-Belobug-AMD). With `LARP_RT=off` every ray misses and interiors go dark; foxhound estimates the missing light from the title's own radiance cache right after its diffuse resolve pass. Porting it needs those three passes identified by hash for this build. Worth it only if `LARP_RT=off` gains enough frame rate on the test machine.
 - **Licences of other GTA VI projects.** PercyStar (an RPF9 explorer and RDNA2 disassembler) uses a source-available non-commercial licence, and americas-recomp is GPL-2.0-only. Neither can be combined with GPL-3.0-or-later code: their format observations can be reimplemented from the facts, but no code, comments or tables may be copied.
 
 ## How to bring in the next one
