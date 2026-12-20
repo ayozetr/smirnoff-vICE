@@ -51,6 +51,9 @@ printf '%s\n' "${PROTON_FORCE_NVAPI-unset}" "${VKD3D_FILTER_DEVICE_NAME-unset}" 
     "${__GL_SHADER_DISK_CACHE_PATH-unset}" "${AMD_VULKAN_ICD-unset}" \
     "${PROTON_FSR4_UPGRADE-unset}" "${VKD3D_CONFIG-unset}" > "$RECORD.gpu"
 printf '%s\n' "$(ulimit -Sn 2>/dev/null || echo unknown)" > "$RECORD.limits"
+# Shader cache guard checks: a run that compiles and writes its log line.
+if [[ -n ${GL_COMPILE:-} ]]; then printf '%s\n' "$GL_COMPILE" >> "$__GL_SHADER_DISK_CACHE_PATH/entries"; fi
+if [[ -n ${GL_LOG:-} ]]; then printf '%s\n' "$GL_LOG" > "$GL_LOG_FILE"; fi
 exit "${STATUS:-0}"
 STUB
 cp "$scratch/bin/umu-run" "$scratch/bin/wine"
@@ -290,6 +293,43 @@ bash "$run" --config 2> "$scratch/notice"
 grep -Fxq '' "$RECORD.log-path"
 grep -Fq 'Skipping non-regular VODKA log' "$scratch/notice"
 unlink "$LARP_LINUX_CACHE/last-run.log"
+
+# Opt-in NVIDIA shader cache guard: snapshot after a clean run, restore after an unclean one.
+glc=$scratch/glcache
+mkdir -p "$glc"
+printf 'base\n' > "$glc/entries"
+export __GL_SHADER_DISK_CACHE_PATH=$glc GL_LOG_FILE=$LARP_LINUX_CACHE/last-run.log
+clean_line='INFO larp_hle::modules::lifecycle: title: process ends with ExitProcess clean=true'
+LARP_GAME_EXE="$game" bash "$run"
+[[ ! -e $glc.clean && ! -e $LARP_LINUX_CACHE/gl-cache-guard.state ]]
+export LARP_GL_CACHE_GUARD=1
+GL_COMPILE=a GL_LOG=$clean_line LARP_GAME_EXE="$game" bash "$run"
+[[ $(< "$LARP_LINUX_CACHE/gl-cache-guard.state") == clean && -f $glc.clean/.vodka-snapshot ]]
+cmp "$glc/entries" "$glc.clean/entries"
+rc=0
+GL_COMPILE=b GL_LOG='crash' STATUS=5 LARP_GAME_EXE="$game" bash "$run" || rc=$?
+[[ $rc == 5 && $(< "$LARP_LINUX_CACHE/gl-cache-guard.state") == unclean ]]
+[[ $(tail -1 "$glc/entries") == b ]]
+GL_LOG=$clean_line LARP_GAME_EXE="$game" bash "$run" 2> "$scratch/notice"
+grep -Fq 'restored the NVIDIA shader cache snapshot' "$scratch/notice"
+[[ $(tail -1 "$glc/entries") == a && ! -e $glc/.vodka-snapshot ]]
+# Exit 0 without the clean-exit line (TerminateProcess) is not clean.
+GL_COMPILE=c GL_LOG='no exit line' LARP_GAME_EXE="$game" bash "$run"
+[[ $(< "$LARP_LINUX_CACHE/gl-cache-guard.state") == unclean ]]
+# A wrapper killed mid-run leaves "running", which also restores.
+printf 'running\n' > "$LARP_LINUX_CACHE/gl-cache-guard.state"
+GL_LOG=$clean_line LARP_GAME_EXE="$game" bash "$run" 2> "$scratch/notice"
+grep -Fq 'restored' "$scratch/notice"
+# A successful prepare snapshots without a log line.
+GL_COMPILE=p GL_LOG= bash "$run" --prepare fast 'Title %1'
+[[ $(< "$LARP_LINUX_CACHE/gl-cache-guard.state") == clean && $(tail -1 "$glc.clean/entries") == p ]]
+# Unusable settings leave the guard off.
+LARP_LOG_FILE= LARP_GAME_EXE="$game" bash "$run" 2> "$scratch/notice"
+grep -Fq 'needs a VODKA log' "$scratch/notice"
+__GL_SHADER_DISK_CACHE_PATH= LARP_GAME_EXE="$game" bash "$run" 2> "$scratch/notice"
+grep -Fq 'needs __GL_SHADER_DISK_CACHE_PATH' "$scratch/notice"
+unset LARP_GL_CACHE_GUARD __GL_SHADER_DISK_CACHE_PATH GL_LOG_FILE
+rm -f "$LARP_LINUX_CACHE/last-run.log"
 printf keep > "$LARP_LINUX_CACHE/last-run.log"
 LARP_LOG_FILE='' bash "$run" --config 2> "$scratch/notice"
 grep -Fxq '' "$RECORD.log-path"
