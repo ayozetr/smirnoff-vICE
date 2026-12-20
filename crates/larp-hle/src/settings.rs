@@ -1776,11 +1776,16 @@ mod tests {
 
     #[test]
     fn frame_rate_uses_the_effective_setting_and_keeps_the_title_default_separate() {
-        let file = file::File::parse("[picture]\nframe_rate = 30\nframe_rate = 40\nframe_rate = 45\n");
+        let file = file::File::parse("[picture]\nframe_rate = 30\nframe_rate = 40\nframe_rate = 47\n");
         let mut opts = options(Path::new("settings.ini"), &file);
         let rate = opts.iter_mut().find(|o| o.def.key == "frame_rate").unwrap();
         rate.env = None;
         assert_eq!(rate.written(), Some(40.0));
+        for fps in (20..=60).step_by(5).chain([120]) {
+            rate.running = parse(rate.def, &fps.to_string()).unwrap();
+            assert_eq!(rate.written(), Some(f64::from(fps)));
+        }
+        rate.running = parse(rate.def, "45").unwrap();
         rate.env = Some(("60".to_owned(), 60.0));
         assert_eq!(rate.written(), Some(60.0));
         rate.env = Some(("40".to_owned(), 40.0));

@@ -9,7 +9,9 @@ function preparationPaths(): string {
 
 function preparationInputs(): string {
   const effects = ['depth_of_field', 'vignette', 'aim_vignette', 'dark_edges', 'heat_haze']
-  return JSON.stringify([preparationPaths(), state.config.launch.prepareMode,
+  const { launch } = state.config
+  // Balanced and Full prepare pipelines for one console (`--console`). Fast has none.
+  return JSON.stringify([preparationPaths(), launch.prepareMode, launch.prepareMode === 'fast' ? null : launch.console,
     ...effects.map(key => state.values[key])])
 }
 
