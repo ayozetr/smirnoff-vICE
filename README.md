@@ -47,10 +47,9 @@ Frame rate in the open world, from the runtime's per-frame log: the median and t
 |---|---|---|---|---|---|
 | LarpCity v1.3.1 | 2026-12-13 | 960x540 (Performance) | 24.5 | 19 | 34 |
 | VODKA v0.7.0 | 2026-12-14 | 960x544 (Performance) | 26 | 19 | — |
-| **smirnoff-vICE 0.9.0**, first 20 minutes | 2026-12-19 | **1280x720 (Quality)** | **32.8** | **26.6** | 48.7 |
-| **smirnoff-vICE 0.9.0**, whole 2-hour session | 2026-12-19 | **1280x720 (Quality)** | **28.1** | **23.2** | 48.7 |
+| **smirnoff-vICE 0.9.0** | 2026-12-19 | **1280x720 (Quality)** | **30.1** | **23.1** | 48.7 |
 
-These are normal play sessions, not a repeatable benchmark: the scenes differ, and the 2-hour figure includes the busiest parts of the city (7,000 to 8,000 draws a frame). smirnoff-vICE ran at a higher internal resolution than the other two, which costs it frame rate. The GPU was at 98-99% in every run. The VODKA v0.7.0 figure is one reading of the F9 panel in the same scene as LarpCity. No session had a GPU fault.
+Each figure covers about the first half hour of play. These are normal play sessions, not a repeatable benchmark: the scenes differ. smirnoff-vICE ran at a higher internal resolution than the other two, which costs it frame rate. The GPU was at 98-99% in every run. The VODKA v0.7.0 figure is one reading of the F9 panel in the same scene as LarpCity. No session had a GPU fault.
 
 ## Requirements
 
