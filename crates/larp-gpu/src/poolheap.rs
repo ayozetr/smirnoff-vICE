@@ -898,6 +898,7 @@ fn try_layout(
         total
     };
     let mut isolated = 0usize;
+    let mut tiled_conflicts = Vec::new();
     let alias_fix = tiled && alias_fix_enabled();
     let whole: Vec<bool> = if tiled {
         ones.iter()
@@ -928,9 +929,9 @@ fn try_layout(
             if !conflict {
                 continue;
             }
-            shares[i][j] = false;
-            shares[j][i] = false;
             if alias_fix {
+                shares[i][j] = false;
+                shares[j][i] = false;
                 let side = alias_detach_index([whole[i], whole[j]], [a.size, b.size]);
                 let detach = if side == 0 { i } else { j };
                 if whole[detach] {
@@ -952,15 +953,16 @@ fn try_layout(
                     }
                 }
             } else if tiled {
-                // Detach the smaller partner from the shared page indices.
-                // Later comparisons use spans, so we can clear its pages once here.
-                let smaller = if a.size <= b.size { i } else { j };
-                if !pages_of[smaller].is_empty() {
-                    pages_of[smaller].clear();
-                    isolated += 1;
-                }
+                tiled_conflicts.push((i, j));
+            } else {
+                shares[i][j] = false;
+                shares[j][i] = false;
             }
         }
+    }
+    if !tiled_conflicts.is_empty() {
+        let sizes: Vec<u64> = ones.iter().map(|o| o.size).collect();
+        isolated += isolate_tiled_conflicts(&sizes, &mut tiled_conflicts, &mut pages_of, &mut shares);
     }
     if isolated != 0 {
         if alias_fix {
@@ -1745,6 +1747,38 @@ fn common_bytes_on_pages(
     total
 }
 
+/// Resolves incompatible tiled HDR pairs by detaching the smaller partner
+/// from shared guest pages. Processing conflicts in descending order of the
+/// smaller member's size and skipping already-detached members avoids
+/// cascading detachments onto compatible smaller textures, while clearing
+/// the detached member's row/column in `shares` keeps `shares` consistent
+/// with `pages_of`. The order is a heuristic: on ties it can detach more
+/// members than the smallest set that would resolve every conflict.
+fn isolate_tiled_conflicts(
+    sizes: &[u64],
+    conflicts: &mut [(usize, usize)],
+    pages_of: &mut [Vec<[usize; 2]>],
+    shares: &mut [Vec<bool>],
+) -> usize {
+    conflicts.sort_by_key(|&(i, j)| (std::cmp::Reverse(sizes[i].min(sizes[j])), i, j));
+    let mut isolated = 0usize;
+    for &(i, j) in conflicts.iter() {
+        if pages_of[i].is_empty() || pages_of[j].is_empty() {
+            shares[i][j] = false;
+            shares[j][i] = false;
+            continue;
+        }
+        let smaller = if sizes[i] <= sizes[j] { i } else { j };
+        pages_of[smaller].clear();
+        for k in 0..shares.len() {
+            shares[smaller][k] = false;
+            shares[k][smaller] = false;
+        }
+        isolated += 1;
+    }
+    isolated
+}
+
 /// Maximum host byte overlap allowed between two alias-pool members that share `common`
 /// console bytes, scaled to the smaller of each member's host size fraction.
 fn allowed_overlap(common: u64, bytes_a: u64, size_a: u64, bytes_b: u64, size_b: u64) -> u64 {
@@ -1986,7 +2020,8 @@ mod reset_tests {
 mod overlap_tests {
     use super::{
         alias_detach_index, alias_fix_from, allowed_overlap, incompatible_float_alias,
-        incompatible_tiled_2d_pair, incompatible_tiled_alias_pair, incompatible_tiled_depth_pair, tile_layout,
+        incompatible_tiled_2d_pair, incompatible_tiled_alias_pair, incompatible_tiled_depth_pair, isolate_tiled_conflicts,
+        tile_layout,
         NO_PAGE, PAGE,
     };
 
@@ -2177,6 +2212,38 @@ mod overlap_tests {
         assert_eq!(a[2], b[2]);
         assert_ne!(a[1], b[1], "detached tile must not share its page with the other member");
         assert_eq!(top, 4);
+    }
+
+    #[test]
+    fn isolate_tiled_conflicts_prevents_cascading_detachments_and_clears_shares() {
+        // B (index 0, 8 MiB) conflicts with C (index 1, 4 MiB) and with A (index 2, 16 MiB).
+        // C also shares pages compatibly with D (index 3, 4 MiB).
+        // Raw address order lists (0, 1) before (0, 2); descending smaller-size order must
+        // resolve (0, 2) first, detaching B once without cascading onto C.
+        let sizes = [8 << 20, 4 << 20, 16 << 20, 4 << 20];
+        let mut conflicts = [(0, 1), (0, 2)];
+        let mut pages_of = vec![
+            vec![[0, 0], [0, 1]],
+            vec![[0, 0]],
+            vec![[0, 0], [0, 1], [0, 2], [0, 3]],
+            vec![[0, 0]],
+        ];
+        let mut shares = vec![vec![false; 4]; 4];
+        for i in 0..4 {
+            for j in 0..4 {
+                shares[i][j] = i != j;
+            }
+        }
+        let isolated = isolate_tiled_conflicts(&sizes, &mut conflicts, &mut pages_of, &mut shares);
+        assert_eq!(isolated, 1);
+        assert!(pages_of[0].is_empty(), "intermediate texture B should be detached");
+        assert!(!pages_of[1].is_empty(), "smaller texture C must not be detached by B");
+        assert!(!pages_of[2].is_empty(), "largest texture A remains shared");
+        assert!(!pages_of[3].is_empty(), "compatible texture D remains shared");
+        for k in 0..4 {
+            assert!(!shares[0][k] && !shares[k][0], "detached B row/col must be cleared");
+        }
+        assert!(shares[1][3] && shares[3][1], "compatible C/D pair stays shared");
     }
 
     #[test]

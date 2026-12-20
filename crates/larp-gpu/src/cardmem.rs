@@ -394,10 +394,10 @@ pub(crate) const MOST_PRESSURE: u32 = 4;
 /// The most the card past its target but within budget asks for: the farthest
 /// bands thinned by one level, the middle and nearest whole.
 const CARD_OVER_MOST: u32 = 1;
-/// Frames in a row under pressure before a level is taken (about a second at
-/// 30 fps): one level at a time lets the cache and heaps settle instead of
-/// thinning every band at once.
-const RAISE_FRAMES: u32 = 30;
+/// Frames in a row under pressure before a level is taken: one level at a
+/// time lets the cache and heaps settle instead of thinning every band at
+/// once, and a short wait still answers fresh allocation refusals quickly.
+const RAISE_FRAMES: u32 = 8;
 const LOWER_FRAMES: u32 = 150;
 const BOUNCE_FRAMES: u32 = 300;
 const MOST_BOUNCES: u32 = 3;
@@ -999,7 +999,7 @@ mod tests {
     fn card_memory_policy_constants_are_pinned() {
         assert_eq!(SHARE_UNDER, 12 * GIB);
         assert_eq!(CARD_OVER_MOST, 1);
-        assert_eq!(RAISE_FRAMES, 30);
+        assert_eq!(RAISE_FRAMES, 8);
     }
 
     #[test]
