@@ -35,5 +35,12 @@ jobs:
         run: node --test scripts/tests/issue-logs.test.mjs
       - name: Install pnpm
         run: npm install --global pnpm@11.21.0
+      # The release compiler (DXC 1.8.2502.11, as in build.yml): v072_cache_compat
+      # pins its DXIL hashes, and the runner's newest Windows SDK compiler differs.
+      - name: Use the release shader compiler
+        run: |
+          $dxc = .\scripts\ci-dxc.ps1
+          "DXC=$dxc" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "LARP_DXIL=$(Join-Path (Split-Path $dxc) dxil.dll)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Check runtime and launcher
         run: .\scripts\check.ps1
