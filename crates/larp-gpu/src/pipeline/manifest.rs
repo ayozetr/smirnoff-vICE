@@ -202,6 +202,13 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_STACKS",
     "LARP_STACKS_AT_KILL",
     "LARP_TITLE_WATCHDOG",
+    // The D3D12 debug layer, GPU-based validation and device-removed data
+    // add messages and crash reports; no pipeline is described otherwise.
+    // Keep the manifest on with them, or a GPU crash it is part of cannot
+    // be looked at with them.
+    "LARP_D3D12_DEBUG",
+    "LARP_D3D12_GBV",
+    "LARP_D3D12_DRED",
     "LARP_SUBMIT_AHEAD",
     "LARP_HIDE_PIPELINE_BANNER",
     "LARP_GAME_LANGUAGE",
@@ -1135,6 +1142,7 @@ mod tests {
             "LARP_SEND_AS_PREPARED_MAX_INFLIGHT",
             "LARP_SL_REFLEX_LIMIT", "LARP_SL_REFLEX_MARKERS_OPT", "LARP_SL_REFLEX_SLEEP",
             "LARP_D3D12_BG_MODE", "LARP_REFLEX_WITH_XEFG", "LARP_REFLEX_CPU_SLEEP",
+            "LARP_D3D12_DEBUG", "LARP_D3D12_GBV", "LARP_D3D12_DRED",
         ] {
             let entries = with(key).unwrap_or_else(|| panic!("{key} invalidated the manifest"));
             assert_eq!(entries.get(&name(1)), Some(&name(2)));
