@@ -63,7 +63,7 @@ try {
     Set-FixtureFile 'launcher/package.json' '{"version":"1.2.3"}'
     Set-FixtureFile 'launcher/src-tauri/tauri.conf.json' '{"version":"1.2.3"}'
     Set-FixtureFile 'docs/CHANGELOG.md' "## Unreleased`n## 1.2.3 - Example"
-    $linux = @('linux/setup.sh', 'linux/run.sh', 'linux/common.sh', 'linux/fullscreen.py', 'linux/README.md')
+    $linux = @('linux/setup.sh', 'linux/run.sh', 'linux/common.sh', 'linux/fullscreen.py', 'linux/discord_presence.py', 'linux/README.md')
     foreach ($file in $linux) { Set-FixtureFile $file 'fixture' }
     Set-FixtureFile 'linux/build.sh' 'source only'
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\..\linux\package.py') -Destination (Join-Path $fixture 'linux\package.py')
@@ -420,9 +420,11 @@ public class ManifestFixture {
         'svice/licenses/Archivo-OFL.txt' -notin $entries -or
         'svice/licenses/NIS-LICENSE.txt' -notin $entries -or
         @($entries -like '*launcher*').Count -ne 1 -or
-        # linux/fullscreen.py is the only script the package ships (run.sh starts it).
-        @($entries -like '*.py' | Where-Object { $_ -ne 'svice/linux/fullscreen.py' }).Count -ne 0 -or
+        # linux/fullscreen.py and linux/discord_presence.py are the only scripts
+        # the package ships (run.sh starts them).
+        @($entries -like '*.py' | Where-Object { $_ -notin 'svice/linux/fullscreen.py', 'svice/linux/discord_presence.py' }).Count -ne 0 -or
         'svice/linux/fullscreen.py' -notin $entries -or
+        'svice/linux/discord_presence.py' -notin $entries -or
         (Compare-Object @($expected | ForEach-Object { "svice/$_" }) @($entries -like 'svice/shader-replace/*.*'))) {
         throw "Incorrect Linux archive: $entries"
     }

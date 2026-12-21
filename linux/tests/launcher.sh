@@ -7,7 +7,7 @@ trap 'rm -rf -- "$scratch"' EXIT
 package="$scratch/Vodka & Games"
 game="$scratch/Title %1/game/game_scarlett_master.exe"
 mkdir -p "$package"/{linux,shader-replace} "$(dirname -- "$game")" "$scratch/bin" "$scratch/Proton"
-cp "$scripts"/{common,run,setup,build}.sh "$scripts"/fullscreen.py "$package/linux/"
+cp "$scripts"/{common,run,setup,build}.sh "$scripts"/{fullscreen,discord_presence}.py "$package/linux/"
 touch "$package/svice.exe" "$game" "$scratch/Proton/proton"
 chmod +x "$scratch/Proton/proton"
 printf shader > "$package/shader-replace/0123456789abcdef.pixel.dxil"

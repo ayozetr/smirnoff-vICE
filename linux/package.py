@@ -21,7 +21,7 @@ REQUIRED = (
     "licenses/D3D12MA-LICENSE.txt", "licenses/D3D12MA-NOTICES.txt",
     "licenses/NIS-LICENSE.txt", "licenses/VI-Ultrawide-CREDITS.txt",
     "linux/common.sh", "linux/run.sh", "linux/setup.sh", "linux/fullscreen.py",
-    "linux/README.md",
+    "linux/discord_presence.py", "linux/README.md",
 )
 SHADER = re.compile(r"[0-9a-f]{16}\.(compute|pixel|vertex|mesh)\.(dxil|views|interface|cbvs|srvs|tsrvs|tuavs)")
 SHADOW = "191ecaed66eea3b1.compute.dxil"

@@ -560,7 +560,8 @@ fn allowed_release_entry(raw: &str) -> Option<PathBuf> {
             if iter.next().is_none()
                 && matches!(
                     file.as_os_str().to_str()?,
-                    "setup.sh" | "run.sh" | "common.sh" | "fullscreen.py" | "README.md"
+                    "setup.sh" | "run.sh" | "common.sh" | "fullscreen.py" | "discord_presence.py"
+                        | "README.md"
                 ) =>
         {
             Some(clean)
@@ -994,7 +995,7 @@ mod tests {
 
     #[test]
     fn portable_zip_only_updates_known_linux_helpers() {
-        for name in ["setup.sh", "run.sh", "common.sh", "fullscreen.py", "README.md"] {
+        for name in ["setup.sh", "run.sh", "common.sh", "fullscreen.py", "discord_presence.py", "README.md"] {
             assert!(super::allowed_release_entry(&format!("linux/{name}")).is_some());
         }
         for path in ["linux/build.sh", "linux/local.env", "linux/run.sh/extra", "linux/../run.sh"] {

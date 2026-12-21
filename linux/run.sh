@@ -242,6 +242,24 @@ if [[ $mode == play && ${VODKA_FULLSCREEN:-1} != 0 && -n ${DISPLAY:-} ]]; then
 fi
 mkdir -p -- "$data" "$cache" "$WINEPREFIX"
 if [[ -n $gl_cache_dir ]]; then mkdir -p -- "$gl_cache_dir"; fi
+# Discord Rich Presence (LARP_DISCORD=1). Proton does not connect the
+# runtime's Windows pipe to Discord on Linux, so the runtime writes its activity
+# to a file and discord_presence.py passes it on to Discord's socket.
+discord=${LARP_DISCORD:-}
+if [[ $mode == play && ${discord,,} =~ ^(1|on|true|yes)$ ]]; then
+    discord_helper=$(dirname -- "${BASH_SOURCE[0]}")/discord_presence.py
+    discord_python=${VODKA_PYTHON:-$(command -v python3 || true)}
+    discord_id=${LARP_DISCORD_CLIENT_ID:-1584542792342962239}
+    [[ $discord_id =~ ^[0-9]+$ ]] || discord_id=1584542792342962239
+    if [[ -f $discord_helper && -n $discord_python ]]; then
+        discord_status=$cache/discord-status.json
+        rm -f -- "$discord_status"
+        export LARP_DISCORD_STATUS
+        LARP_DISCORD_STATUS=$(wine_path "$discord_status")
+        "$discord_python" "$discord_helper" --parent $$ --status "$discord_status" \
+            --client-id "$discord_id" </dev/null >/dev/null 2>&1 &
+    fi
+fi
 
 # Opt-in NVIDIA shader cache guard (LARP_GL_CACHE_GUARD=1, #3842). The driver
 # keeps a consistent cache only when the process ends cleanly; after a crash
