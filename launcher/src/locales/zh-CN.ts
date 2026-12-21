@@ -1,5 +1,11 @@
 // Simplified Chinese launcher translations — originally contributed by @megumiss (PR #137).
 export default {
+  "Show what you are doing": "显示你在做什么",
+  "On foot, the car you drive, flying, a cutscene or the menus.": "步行、驾驶的车辆、飞行、过场动画或菜单。",
+  "Show the character": "显示角色",
+  "Jason or Lucia.": "Jason 或 Lucia。",
+  "Show the frame rate": "显示帧率",
+  "Rounded to 5 FPS.": "按 5 FPS 取整。",
   "Discord Rich Presence": "Discord Rich Presence",
   "Shows on Discord what you do in game, with a Download button for this project. Starts with your next session.": "在 Discord 上显示你在游戏中的动态，并附带本项目的 Download 按钮。从下一次游戏开始生效。",
   "Launcher and core builds differ. Shader preparation may fail.": "启动器与核心的构建版本不同，着色器准备可能失败。",

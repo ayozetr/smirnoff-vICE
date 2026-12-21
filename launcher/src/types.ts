@@ -64,6 +64,9 @@ export interface LaunchOptions {
   weatherFix: boolean
   rainFix: boolean
   discordPresence: boolean
+  discordShowActivity: boolean
+  discordShowCharacter: boolean
+  discordShowFps: boolean
   gpuCrashDiagnostics: boolean
   dsInput: 'auto' | 'native' | 'sdl'
   dsTriggers: boolean

@@ -1,6 +1,12 @@
 // Full Japanese (ja) launcher translations for VODKA.
 // English source text is the fallback and the lookup key. Keep numbered placeholders ({0}, {1}, ...) intact.
 export default {
+  "Show what you are doing": "プレイ内容を表示",
+  "On foot, the car you drive, flying, a cutscene or the menus.": "徒歩、運転中の車、飛行、カットシーン、メニュー。",
+  "Show the character": "キャラクターを表示",
+  "Jason or Lucia.": "ジェイソンまたはルシア。",
+  "Show the frame rate": "フレームレートを表示",
+  "Rounded to 5 FPS.": "5 FPS 単位で丸めます。",
   "Discord Rich Presence": "Discord Rich Presence",
   "Shows on Discord what you do in game, with a Download button for this project. Starts with your next session.": "ゲーム内での行動を Discord に表示し、このプロジェクトへの Download ボタンを付けます。次のセッションから有効です。",
   "Launcher and core builds differ. Shader preparation may fail.": "ランチャーとコアのビルドが異なります。シェーダーの準備に失敗する可能性があります。",

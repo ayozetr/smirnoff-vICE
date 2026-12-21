@@ -1,5 +1,11 @@
 // English keys are also the fallback strings used by the launcher.
 export default {
+  "Show what you are doing": "Показывать, что вы делаете",
+  "On foot, the car you drive, flying, a cutscene or the menus.": "Пешком, машина, на которой вы едете, полёт, ролик или меню.",
+  "Show the character": "Показывать персонажа",
+  "Jason or Lucia.": "Джейсон или Люсия.",
+  "Show the frame rate": "Показывать частоту кадров",
+  "Rounded to 5 FPS.": "С округлением до 5 FPS.",
   "Discord Rich Presence": "Discord Rich Presence",
   "Shows on Discord what you do in game, with a Download button for this project. Starts with your next session.": "Показывает в Discord, что вы делаете в игре, с кнопкой Download для этого проекта. Начиная со следующей сессии.",
   "Launcher and core builds differ. Shader preparation may fail.": "Сборки лаунчера и ядра различаются. Подготовка шейдеров может завершиться ошибкой.",

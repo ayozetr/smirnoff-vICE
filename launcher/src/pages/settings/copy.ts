@@ -216,6 +216,9 @@ export const settingCopy: Record<string, SettingCopy> = {
   },
   gameLanguage: { label: 'Game language' },
   skipIntro: { label: 'Skip intro videos' },
+  discordShowActivity: { label: 'Show what you are doing', description: 'On foot, the car you drive, flying, a cutscene or the menus.' },
+  discordShowCharacter: { label: 'Show the character', description: 'Jason or Lucia.' },
+  discordShowFps: { label: 'Show the frame rate', description: 'Rounded to 5 FPS.' },
   discordPresence: {
     label: 'Discord Rich Presence',
     description: 'Shows on Discord what you do in game, with a Download button for this project. Starts with your next session.',

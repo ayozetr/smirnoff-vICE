@@ -1,6 +1,12 @@
 // Traduction française du lanceur VODKA.
 // La clé est le texte anglais source ; utilisez les mêmes arguments numérotés ({0}, {1}…) dans la traduction.
 export default {
+  "Show what you are doing": "Afficher ce que vous faites",
+  "On foot, the car you drive, flying, a cutscene or the menus.": "À pied, la voiture que vous conduisez, en vol, une cinématique ou les menus.",
+  "Show the character": "Afficher le personnage",
+  "Jason or Lucia.": "Jason ou Lucia.",
+  "Show the frame rate": "Afficher les FPS",
+  "Rounded to 5 FPS.": "Arrondis à 5 FPS.",
   "Discord Rich Presence": "Discord Rich Presence",
   "Shows on Discord what you do in game, with a Download button for this project. Starts with your next session.": "Affiche sur Discord ce que vous faites en jeu, avec un bouton Download vers ce projet. Dès la prochaine session.",
   "Launcher and core builds differ. Shader preparation may fail.": "Le lanceur et le cœur proviennent de versions différentes. La préparation des shaders risque d’échouer.",

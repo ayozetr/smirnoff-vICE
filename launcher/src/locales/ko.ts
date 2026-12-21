@@ -1,6 +1,12 @@
 // Full Korean (ko) launcher translations for VODKA.
 // English source text is the fallback and the lookup key. Keep numbered placeholders ({0}, {1}, ...) intact.
 export default {
+  "Show what you are doing": "하고 있는 일 표시",
+  "On foot, the car you drive, flying, a cutscene or the menus.": "도보, 운전 중인 차, 비행, 컷신 또는 메뉴.",
+  "Show the character": "캐릭터 표시",
+  "Jason or Lucia.": "제이슨 또는 루시아.",
+  "Show the frame rate": "프레임 속도 표시",
+  "Rounded to 5 FPS.": "5 FPS 단위로 반올림합니다.",
   "Discord Rich Presence": "Discord Rich Presence",
   "Shows on Discord what you do in game, with a Download button for this project. Starts with your next session.": "게임에서 하는 일을 Discord에 표시하고 이 프로젝트의 Download 버튼을 보여 줍니다. 다음 세션부터 적용됩니다.",
   "Launcher and core builds differ. Shader preparation may fail.": "런처와 코어의 빌드가 다릅니다. 셰이더 준비에 실패할 수 있습니다.",

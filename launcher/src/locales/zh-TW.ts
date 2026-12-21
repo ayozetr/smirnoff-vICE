@@ -1,6 +1,12 @@
 // Traditional Chinese launcher translations.
 // Adapted from the Simplified Chinese catalog with OpenCC and Taiwan-specific wording.
 export default {
+  "Show what you are doing": "顯示你在做什麼",
+  "On foot, the car you drive, flying, a cutscene or the menus.": "步行、駕駛的車輛、飛行、過場動畫或選單。",
+  "Show the character": "顯示角色",
+  "Jason or Lucia.": "Jason 或 Lucia。",
+  "Show the frame rate": "顯示影格率",
+  "Rounded to 5 FPS.": "以 5 FPS 為單位取整。",
   "Discord Rich Presence": "Discord Rich Presence",
   "Shows on Discord what you do in game, with a Download button for this project. Starts with your next session.": "在 Discord 上顯示你在遊戲中的動態，並附上本專案的 Download 按鈕。從下一次遊戲開始生效。",
   "Launcher and core builds differ. Shader preparation may fail.": "啟動器與核心的組建版本不同，著色器準備可能失敗。",

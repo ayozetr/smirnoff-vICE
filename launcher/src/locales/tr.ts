@@ -1,4 +1,10 @@
 export default {
+  "Show what you are doing": "Ne yaptığınızı göster",
+  "On foot, the car you drive, flying, a cutscene or the menus.": "Yürüyerek, kullandığınız araç, uçuş, ara sahne veya menüler.",
+  "Show the character": "Karakteri göster",
+  "Jason or Lucia.": "Jason veya Lucia.",
+  "Show the frame rate": "Kare hızını göster",
+  "Rounded to 5 FPS.": "5 FPS'ye yuvarlanır.",
   "Discord Rich Presence": "Discord Rich Presence",
   "Shows on Discord what you do in game, with a Download button for this project. Starts with your next session.": "Oyunda ne yaptığınızı Discord'da gösterir ve bu proje için bir Download düğmesi ekler. Sonraki oturumdan itibaren geçerlidir.",
   "Launcher and core builds differ. Shader preparation may fail.": "Başlatıcı ve çekirdek farklı derlemelerden. Shader hazırlığı başarısız olabilir.",

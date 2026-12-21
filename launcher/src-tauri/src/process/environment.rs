@@ -99,6 +99,7 @@ pub(super) const MANAGED_LARP_ENV_KEYS: &[&str] = &[
     "LARP_WEATHER_FIX",
     "LARP_RAIN_FIX",
     "LARP_DISCORD",
+    "LARP_DISCORD_HIDE",
     "LARP_DS_TRIGGERS",
     "LARP_DS_HAPTICS",
     "LARP_DS_TRIGGER_STRENGTH",
@@ -519,6 +520,19 @@ fn build_for_adapter(
         child.env("LARP_DISCORD", if launch.discord_presence { "1" } else { "0" });
     } else {
         child.env_remove("LARP_DISCORD");
+    }
+    let hidden: Vec<&str> = [
+        ("activity", launch.discord_show_activity),
+        ("character", launch.discord_show_character),
+        ("fps", launch.discord_show_fps),
+    ]
+    .into_iter()
+    .filter_map(|(word, shown)| (!shown).then_some(word))
+    .collect();
+    if kind == Kind::Play && launch.discord_presence && !hidden.is_empty() {
+        child.env("LARP_DISCORD_HIDE", hidden.join(","));
+    } else {
+        child.env_remove("LARP_DISCORD_HIDE");
     }
     // DualSense: left unset when on, so they turn on only while a PlayStation
     // pad is connected (`1` would force the PS5 rumble curve on Xbox pads too).

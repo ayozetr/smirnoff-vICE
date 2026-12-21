@@ -1,4 +1,10 @@
 export default {
+  "Show what you are doing": "Mostra cosa stai facendo",
+  "On foot, the car you drive, flying, a cutscene or the menus.": "A piedi, l'auto che guidi, in volo, una scena d'intermezzo o i menu.",
+  "Show the character": "Mostra il personaggio",
+  "Jason or Lucia.": "Jason o Lucia.",
+  "Show the frame rate": "Mostra gli FPS",
+  "Rounded to 5 FPS.": "Arrotondati a 5 FPS.",
   "Discord Rich Presence": "Discord Rich Presence",
   "Shows on Discord what you do in game, with a Download button for this project. Starts with your next session.": "Mostra su Discord cosa fai nel gioco, con un pulsante Download per questo progetto. Dalla prossima sessione.",
   "Launcher and core builds differ. Shader preparation may fail.": "Il launcher e il core sono di build diverse. La preparazione degli shader potrebbe non riuscire.",

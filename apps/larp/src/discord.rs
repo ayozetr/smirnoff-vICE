@@ -7,6 +7,9 @@
 //! sets it when turned off). Discord shows "Playing <application name>"; the project's
 //! application is named Grand Theft Auto VI.
 //!
+//! - `LARP_DISCORD_HIDE` leaves parts out, a comma list of `activity` (what
+//!   the player is doing), `character` and `fps`; the launcher's Discord
+//!   switches set it. With all three out only the game and the time show.
 //! - `LARP_DISCORD_CLIENT_ID` replaces the project's application id.
 //! - `LARP_DISCORD_IMAGE` names a Rich Presence art asset for the large
 //!   picture; unset, Discord shows the application's icon.
@@ -209,6 +212,36 @@ pub(crate) fn state_line(character: Option<&str>, rate: Option<String>) -> Strin
     }
 }
 
+/// The two lines with only the parts `show` keeps. With nothing kept, both
+/// are empty and Discord shows the game, the time and the button alone.
+pub(crate) fn shown_status(show: Show, details: String, character: Option<&str>, rate: Option<String>) -> Status {
+    if !show.activity && !show.character && !show.fps {
+        return Status { details: String::new(), state: String::new() };
+    }
+    Status {
+        details: if show.activity { details } else { String::new() },
+        state: state_line(character.filter(|_| show.character), rate.filter(|_| show.fps)),
+    }
+}
+
+/// The parts of the status the player chose to show.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Show {
+    pub(crate) activity: bool,
+    pub(crate) character: bool,
+    pub(crate) fps: bool,
+}
+
+impl Show {
+    /// Everything but the words in `LARP_DISCORD_HIDE` (case and spaces ignored).
+    pub(crate) fn from_hide(value: Option<&str>) -> Self {
+        let hidden: Vec<String> =
+            value.unwrap_or_default().split(',').map(|w| w.trim().to_ascii_lowercase()).collect();
+        let shown = |word: &str| !hidden.iter().any(|w| w == word);
+        Self { activity: shown("activity"), character: shown("character"), fps: shown("fps") }
+    }
+}
+
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub(crate) struct Status {
     pub(crate) details: String,
@@ -323,22 +356,23 @@ pub(crate) fn start() {
         return;
     }
     let image = std::env::var("LARP_DISCORD_IMAGE").ok().map(|v| v.trim().to_owned()).filter(|v| !v.is_empty());
+    let show = Show::from_hide(std::env::var("LARP_DISCORD_HIDE").ok().as_deref());
     let sink = match std::env::var_os("LARP_DISCORD_STATUS").filter(|v| !v.is_empty()) {
         Some(file) => Sink::File(PathBuf::from(file)),
         None => Sink::Pipe(client_id(std::env::var("LARP_DISCORD_CLIENT_ID").ok().as_deref())),
     };
     match &sink {
-        Sink::Pipe(id) => tracing::info!(app_id = %id, "discord: rich presence on"),
-        Sink::File(file) => tracing::info!(file = %file.display(), "discord: rich presence on, through a status file"),
+        Sink::Pipe(id) => tracing::info!(app_id = %id, ?show, "discord: rich presence on"),
+        Sink::File(file) => tracing::info!(file = %file.display(), ?show, "discord: rich presence on, through a status file"),
     }
-    if let Err(e) = std::thread::Builder::new().name("svice-discord".into()).spawn(move || run(sink, image)) {
+    if let Err(e) = std::thread::Builder::new().name("svice-discord".into()).spawn(move || run(sink, image, show)) {
         tracing::warn!("discord: could not start the presence thread: {e}");
     }
 }
 
-fn run(sink: Sink, image: Option<String>) {
+fn run(sink: Sink, image: Option<String>, show: Show) {
     let start = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
-    let mut sampler = Sampler::new();
+    let mut sampler = Sampler::new(show);
     match sink {
         Sink::File(file) => write_statuses(&file, &mut sampler, start, image.as_deref()),
         Sink::Pipe(id) => {
@@ -393,6 +427,7 @@ fn write_statuses(file: &std::path::Path, sampler: &mut Sampler, start: u64, ima
 
 /// Reads the title's state every sample.
 struct Sampler {
+    show: Show,
     last_frame: u64,
     last_at: Instant,
     /// The last character seen, kept while in menus where no player is loaded.
@@ -401,8 +436,8 @@ struct Sampler {
 }
 
 impl Sampler {
-    fn new() -> Self {
-        Self { last_frame: larp_gpu::frame::current(), last_at: Instant::now(), last_character: None, unknown_logged: Vec::new() }
+    fn new(show: Show) -> Self {
+        Self { show, last_frame: larp_gpu::frame::current(), last_at: Instant::now(), last_character: None, unknown_logged: Vec::new() }
     }
 
     fn status(&mut self) -> Status {
@@ -427,7 +462,7 @@ impl Sampler {
             self.unknown_logged.push(m);
             tracing::info!(model_hash = format_args!("{m:#010x}"), "discord: vehicle not in the car list");
         }
-        Status { details: details_line(act, model), state: state_line(self.last_character, rate) }
+        shown_status(self.show, details_line(act, model), self.last_character, rate)
     }
 }
 
@@ -546,6 +581,26 @@ mod tests {
         assert_eq!(state_line(Some("Lucia"), None), "Playing as Lucia");
         assert_eq!(state_line(None, Some("25 FPS".into())), "25 FPS");
         assert_eq!(state_line(None, None), "smirnoff-vICE");
+    }
+
+    #[test]
+    fn hidden_parts_leave_the_status() {
+        let all = Show::from_hide(None);
+        assert_eq!(all, Show { activity: true, character: true, fps: true });
+        let rate = || Some("30 FPS".to_owned());
+        let s = shown_status(all, "Driving a Primo".into(), Some("Jason"), rate());
+        assert_eq!((s.details.as_str(), s.state.as_str()), ("Driving a Primo", "Jason · 30 FPS"));
+        let no_fps = Show::from_hide(Some(" FPS "));
+        let s = shown_status(no_fps, "Driving a Primo".into(), Some("Jason"), rate());
+        assert_eq!((s.details.as_str(), s.state.as_str()), ("Driving a Primo", "Playing as Jason"));
+        let only_fps = Show::from_hide(Some("activity,character"));
+        let s = shown_status(only_fps, "Driving a Primo".into(), Some("Jason"), rate());
+        assert_eq!((s.details.as_str(), s.state.as_str()), ("", "30 FPS"));
+        let none = Show::from_hide(Some("activity, character, fps"));
+        let s = shown_status(none, "Driving a Primo".into(), Some("Jason"), rate());
+        assert_eq!((s.details.as_str(), s.state.as_str()), ("", ""));
+        let a = activity_json(&s, 5, None);
+        assert!(!a.contains("details") && !a.contains("state") && a.contains("buttons"));
     }
 
     #[test]

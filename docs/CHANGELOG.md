@@ -37,7 +37,7 @@
 - Changing or resetting one key in F10 no longer flips the inferred pad layout of an older `bindings.ini`, so Shift stops jumping on Standard (VODKA #4716, by rdj415); a remapped key without its own icon keeps the pad picture instead of showing one key for two actions (VODKA #4704, by rdj415).
 
 ### Discord
-- Discord Rich Presence, on by default and turned off in the launcher's Game tab or with `LARP_DISCORD=0`: *Playing Grand Theft Auto VI* with the session time, what the player is doing (on foot, the car by its in-game name, flying, a cutscene, the menus), the character, the frame rate and a Download button to this repository (VODKA #3994, by Davery239; the launcher switch after VODKA #867, by mrsevillator). On Linux, `linux/discord_presence.py` passes it on to the desktop Discord client, since Proton does not connect the game's pipe to it.
+- Discord Rich Presence, on by default and turned off in the launcher's Game tab or with `LARP_DISCORD=0`: *Playing Grand Theft Auto VI* with the session time, what the player is doing (on foot, the car by its in-game name, flying, a cutscene, the menus), the character, the frame rate and a Download button to this repository (VODKA #3994, by Davery239; the launcher switch after VODKA #867, by mrsevillator). Three more switches, or `LARP_DISCORD_HIDE`, leave out the activity, the character or the frame rate. On Linux, `linux/discord_presence.py` passes it on to the desktop Discord client, since Proton does not connect the game's pipe to it.
 
 ### Security
 - Update the launcher's `zip` crate from 4.6 to 9.10, which fixes three advisories in ZIP parsing: entries whose two headers disagree (critical), unbounded symlink targets and AES entries cut short. The launcher reads ZIP archives for updates and runtimes.

@@ -1,4 +1,10 @@
 export default {
+  "Show what you are doing": "إظهار ما تفعله",
+  "On foot, the car you drive, flying, a cutscene or the menus.": "سيرًا على الأقدام، أو السيارة التي تقودها، أو الطيران، أو مشهد سينمائي، أو القوائم.",
+  "Show the character": "إظهار الشخصية",
+  "Jason or Lucia.": "جايسون أو لوسيا.",
+  "Show the frame rate": "إظهار معدل الإطارات",
+  "Rounded to 5 FPS.": "مقرّب إلى 5 إطارات في الثانية.",
   "Discord Rich Presence": "Discord Rich Presence",
   "Shows on Discord what you do in game, with a Download button for this project. Starts with your next session.": "يعرض على Discord ما تفعله في اللعبة، مع زر Download لهذا المشروع. يبدأ من جلستك التالية.",
   "Launcher and core builds differ. Shader preparation may fail.": "إصدار المشغّل مختلف عن إصدار النواة. قد يفشل إعداد المظللات.",

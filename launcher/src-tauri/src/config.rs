@@ -110,6 +110,10 @@ pub struct LaunchOptions {
     pub rain_fix: bool,
     /// Discord Rich Presence from the game (off: `LARP_DISCORD=0`).
     pub discord_presence: bool,
+    /// What the presence shows; each one left out goes in `LARP_DISCORD_HIDE`.
+    pub discord_show_activity: bool,
+    pub discord_show_character: bool,
+    pub discord_show_fps: bool,
     pub gpu_crash_diagnostics: bool,
     #[serde(flatten, with = "ds_input")]
     pub ds_input: PlayStationInput,
@@ -190,6 +194,9 @@ impl Default for LaunchOptions {
             weather_fix: false,
             rain_fix: false,
             discord_presence: true,
+            discord_show_activity: true,
+            discord_show_character: true,
+            discord_show_fps: true,
             gpu_crash_diagnostics: false,
             ds_input: PlayStationInput::Auto,
             ds_triggers: true,

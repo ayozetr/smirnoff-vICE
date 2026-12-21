@@ -82,7 +82,7 @@ export LARP_FRAME_RATE=60
 
 ## Discord Rich Presence
 
-Discord Rich Presence is on by default: turn it off in the launcher's Game tab (**Discord Rich Presence**) or with `LARP_DISCORD=0`. Discord shows *Playing Grand Theft Auto VI* with the session time, what you are doing (on foot, driving a named car, flying, in a cutscene or the menus), the character and the frame rate, and a **Download** button that opens this repository. Discord does not show your own buttons to you, only to others. On Linux, `linux/run.sh` passes the presence on to the desktop Discord client (native, Flatpak or Snap) with `linux/discord_presence.py`, since Proton does not connect the game to it. `LARP_DISCORD_CLIENT_ID` uses another Discord application and `LARP_DISCORD_IMAGE` names one of its art assets for the large picture.
+Discord Rich Presence is on by default: turn it off in the launcher's Game tab (**Discord Rich Presence**) or with `LARP_DISCORD=0`. Discord shows *Playing Grand Theft Auto VI* with the session time, what you are doing (on foot, driving a named car, flying, in a cutscene or the menus), the character and the frame rate, and a **Download** button that opens this repository. Three switches below it (or `LARP_DISCORD_HIDE`, a comma list of `activity`, `character` and `fps`) leave parts out; with all three off only the game and the time show. Discord does not show your own buttons to you, only to others. On Linux, `linux/run.sh` passes the presence on to the desktop Discord client (native, Flatpak or Snap) with `linux/discord_presence.py`, since Proton does not connect the game to it. `LARP_DISCORD_CLIENT_ID` uses another Discord application and `LARP_DISCORD_IMAGE` names one of its art assets for the large picture.
 
 ## Building
 

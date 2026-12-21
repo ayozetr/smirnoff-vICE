@@ -252,6 +252,7 @@ impl LaunchContext {
                 "LARP_NO_MODS",
                 "LARP_RAIN_FIX",
                 "LARP_DISCORD",
+                "LARP_DISCORD_HIDE",
             ] {
                 cmd.env_remove(k);
             }
