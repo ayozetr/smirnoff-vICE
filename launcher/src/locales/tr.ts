@@ -1,4 +1,6 @@
 export default {
+  "Discord Rich Presence": "Discord Rich Presence",
+  "Shows on Discord what you do in game, with a Download button for this project. Starts with your next session.": "Oyunda ne yaptığınızı Discord'da gösterir ve bu proje için bir Download düğmesi ekler. Sonraki oturumdan itibaren geçerlidir.",
   "Launcher and core builds differ. Shader preparation may fail.": "Başlatıcı ve çekirdek farklı derlemelerden. Shader hazırlığı başarısız olabilir.",
   "No matching bundled svice.exe found.": "Pakette eşleşen bir svice.exe bulunamadı.",
   "Use bundled svice.exe": "Paketteki svice.exe dosyasını kullan",

@@ -1,5 +1,7 @@
 // English keys are also the fallback strings used by the launcher.
 export default {
+  "Discord Rich Presence": "Discord Rich Presence",
+  "Shows on Discord what you do in game, with a Download button for this project. Starts with your next session.": "Показывает в Discord, что вы делаете в игре, с кнопкой Download для этого проекта. Начиная со следующей сессии.",
   "Launcher and core builds differ. Shader preparation may fail.": "Сборки лаунчера и ядра различаются. Подготовка шейдеров может завершиться ошибкой.",
   "No matching bundled svice.exe found.": "В комплекте нет подходящего svice.exe.",
   "Use bundled svice.exe": "Использовать svice.exe из комплекта",

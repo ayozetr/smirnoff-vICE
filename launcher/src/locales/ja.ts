@@ -1,6 +1,8 @@
 // Full Japanese (ja) launcher translations for VODKA.
 // English source text is the fallback and the lookup key. Keep numbered placeholders ({0}, {1}, ...) intact.
 export default {
+  "Discord Rich Presence": "Discord Rich Presence",
+  "Shows on Discord what you do in game, with a Download button for this project. Starts with your next session.": "ゲーム内での行動を Discord に表示し、このプロジェクトへの Download ボタンを付けます。次のセッションから有効です。",
   "Launcher and core builds differ. Shader preparation may fail.": "ランチャーとコアのビルドが異なります。シェーダーの準備に失敗する可能性があります。",
   "No matching bundled svice.exe found.": "一致する同梱の svice.exe が見つかりません。",
   "Use bundled svice.exe": "同梱の svice.exe を使う",

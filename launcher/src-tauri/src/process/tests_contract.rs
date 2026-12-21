@@ -157,6 +157,7 @@ fn configured_play_and_balanced_have_distinct_environment_contracts() {
         async_compute: false,
         weather_fix: true,
         rain_fix: true,
+        discord_presence: true,
         gpu_crash_diagnostics: true,
         ds_input: PlayStationInput::Sdl,
         ds_triggers: false,
@@ -229,6 +230,7 @@ fn configured_play_and_balanced_have_distinct_environment_contracts() {
 
     expected.extend([
         ("LARP_ASYNC_COMPUTE", "0"),
+        ("LARP_DISCORD", "1"),
         ("LARP_DLSS_PRESET", "K"),
         ("LARP_DSTORAGE_CACHE_GB", "0"),
         ("LARP_DS_HAPTICS", "0"),

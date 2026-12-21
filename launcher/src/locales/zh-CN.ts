@@ -1,5 +1,7 @@
 // Simplified Chinese launcher translations — originally contributed by @megumiss (PR #137).
 export default {
+  "Discord Rich Presence": "Discord Rich Presence",
+  "Shows on Discord what you do in game, with a Download button for this project. Starts with your next session.": "在 Discord 上显示你在游戏中的动态，并附带本项目的 Download 按钮。从下一次游戏开始生效。",
   "Launcher and core builds differ. Shader preparation may fail.": "启动器与核心的构建版本不同，着色器准备可能失败。",
   "No matching bundled svice.exe found.": "未找到匹配的随附 svice.exe。",
   "Use bundled svice.exe": "使用随附的 svice.exe",

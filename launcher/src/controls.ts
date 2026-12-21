@@ -225,6 +225,12 @@ export const launchFields: LaunchFieldMeta[] = [
     control: 'toggle',
   },
   {
+    key: 'discordPresence',
+    label: 'Discord Rich Presence',
+    description: 'Shows on Discord what you do in game, with a Download button for this project. Starts with your next session.',
+    control: 'toggle',
+  },
+  {
     key: 'rainFix',
     label: 'Rain Fix (Experimental)',
     description: 'Restores missing rain in free roam without changing mission weather.',
@@ -536,7 +542,7 @@ export const upscalingTabFields: string[] = [
 ]
 
 /** Game & everyday paths tab (launch preference + core user directories). */
-export const gameTabLaunchFields: string[] = ['gameLanguage', 'autoMinimize', 'skipIntro', 'weatherFix', 'rainFix']
+export const gameTabLaunchFields: string[] = ['gameLanguage', 'autoMinimize', 'skipIntro', 'discordPresence', 'weatherFix', 'rainFix']
 export const gameTabPathKeys: (keyof Paths)[] = ['gameDir', 'larpExe', 'dataDir', 'cacheDir', 'bindings']
 
 /** Advanced tuning fields moved cleanly out of everyday tabs. */

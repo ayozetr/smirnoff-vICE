@@ -1,6 +1,8 @@
 // Traduction française du lanceur VODKA.
 // La clé est le texte anglais source ; utilisez les mêmes arguments numérotés ({0}, {1}…) dans la traduction.
 export default {
+  "Discord Rich Presence": "Discord Rich Presence",
+  "Shows on Discord what you do in game, with a Download button for this project. Starts with your next session.": "Affiche sur Discord ce que vous faites en jeu, avec un bouton Download vers ce projet. Dès la prochaine session.",
   "Launcher and core builds differ. Shader preparation may fail.": "Le lanceur et le cœur proviennent de versions différentes. La préparation des shaders risque d’échouer.",
   "No matching bundled svice.exe found.": "Aucun fichier svice.exe fourni ne correspond au lanceur.",
   "Use bundled svice.exe": "Utiliser le svice.exe fourni",

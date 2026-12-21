@@ -216,6 +216,10 @@ export const settingCopy: Record<string, SettingCopy> = {
   },
   gameLanguage: { label: 'Game language' },
   skipIntro: { label: 'Skip intro videos' },
+  discordPresence: {
+    label: 'Discord Rich Presence',
+    description: 'Shows on Discord what you do in game, with a Download button for this project. Starts with your next session.',
+  },
   first_person: {
     label: 'First-person view',
     description: 'Plays on foot and in vehicles from first person. F7 switches views in game.',

@@ -63,6 +63,7 @@ export interface LaunchOptions {
   asyncCompute: boolean
   weatherFix: boolean
   rainFix: boolean
+  discordPresence: boolean
   gpuCrashDiagnostics: boolean
   dsInput: 'auto' | 'native' | 'sdl'
   dsTriggers: boolean

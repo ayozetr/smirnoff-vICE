@@ -1,6 +1,8 @@
 // Full Korean (ko) launcher translations for VODKA.
 // English source text is the fallback and the lookup key. Keep numbered placeholders ({0}, {1}, ...) intact.
 export default {
+  "Discord Rich Presence": "Discord Rich Presence",
+  "Shows on Discord what you do in game, with a Download button for this project. Starts with your next session.": "게임에서 하는 일을 Discord에 표시하고 이 프로젝트의 Download 버튼을 보여 줍니다. 다음 세션부터 적용됩니다.",
   "Launcher and core builds differ. Shader preparation may fail.": "런처와 코어의 빌드가 다릅니다. 셰이더 준비에 실패할 수 있습니다.",
   "No matching bundled svice.exe found.": "빌드가 일치하는 동봉된 svice.exe를 찾지 못했습니다.",
   "Use bundled svice.exe": "동봉된 svice.exe 사용",
