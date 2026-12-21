@@ -242,11 +242,11 @@ if [[ $mode == play && ${VODKA_FULLSCREEN:-1} != 0 && -n ${DISPLAY:-} ]]; then
 fi
 mkdir -p -- "$data" "$cache" "$WINEPREFIX"
 if [[ -n $gl_cache_dir ]]; then mkdir -p -- "$gl_cache_dir"; fi
-# Discord Rich Presence (LARP_DISCORD=1). Proton does not connect the
+# Discord Rich Presence (on unless LARP_DISCORD=0). Proton does not connect the
 # runtime's Windows pipe to Discord on Linux, so the runtime writes its activity
 # to a file and discord_presence.py passes it on to Discord's socket.
 discord=${LARP_DISCORD:-}
-if [[ $mode == play && ${discord,,} =~ ^(1|on|true|yes)$ ]]; then
+if [[ $mode == play && ! ${discord,,} =~ ^[[:space:]]*(0|off|false|no)[[:space:]]*$ ]]; then
     discord_helper=$(dirname -- "${BASH_SOURCE[0]}")/discord_presence.py
     discord_python=${VODKA_PYTHON:-$(command -v python3 || true)}
     discord_id=${LARP_DISCORD_CLIENT_ID:-1584542792342962239}

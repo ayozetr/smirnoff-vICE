@@ -2,8 +2,8 @@
 """Pass the game's Discord Rich Presence on to Discord on Linux.
 
 The runtime speaks to Discord through the Windows pipe \\\\.\\pipe\\discord-ipc-N,
-which Proton does not connect to the Linux client's socket. With
-LARP_DISCORD=1, run.sh points the runtime at a status file instead
+which Proton does not connect to the Linux client's socket. Unless
+LARP_DISCORD=0, run.sh points the runtime at a status file instead
 (LARP_DISCORD_STATUS) and starts this helper, which:
 
 - connects to Discord's socket (the native, Flatpak or Snap client, or

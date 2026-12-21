@@ -62,6 +62,7 @@ fn shared() -> Env {
 fn play() -> Env {
     let mut env = shared();
     env.extend([
+        ("LARP_DISCORD", "1"),
         ("LARP_DS_TRIGGER_STRENGTH", "strong"),
         ("LARP_LAZY_PIPELINES", "0"),
         ("LARP_MNK_BINDINGS", "@/game $ 雪/bindings.ini"),

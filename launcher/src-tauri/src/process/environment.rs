@@ -514,8 +514,9 @@ fn build_for_adapter(
     } else {
         child.env_remove("LARP_RAIN_FIX");
     }
-    if kind == Kind::Play && launch.discord_presence {
-        child.env("LARP_DISCORD", "1");
+    // The game shows the presence unless told not to.
+    if kind == Kind::Play {
+        child.env("LARP_DISCORD", if launch.discord_presence { "1" } else { "0" });
     } else {
         child.env_remove("LARP_DISCORD");
     }

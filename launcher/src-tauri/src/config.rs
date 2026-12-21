@@ -108,7 +108,7 @@ pub struct LaunchOptions {
     pub weather_fix: bool,
     /// Restore missing rainfall during free roam.
     pub rain_fix: bool,
-    /// Discord Rich Presence from the game (`LARP_DISCORD=1`).
+    /// Discord Rich Presence from the game (off: `LARP_DISCORD=0`).
     pub discord_presence: bool,
     pub gpu_crash_diagnostics: bool,
     #[serde(flatten, with = "ds_input")]
@@ -189,7 +189,7 @@ impl Default for LaunchOptions {
             async_compute: true,
             weather_fix: false,
             rain_fix: false,
-            discord_presence: false,
+            discord_presence: true,
             gpu_crash_diagnostics: false,
             ds_input: PlayStationInput::Auto,
             ds_triggers: true,

@@ -3,8 +3,8 @@
 //! frame rate, with the generated rate while frame generation runs, plus a
 //! Download button that opens the project's page.
 //!
-//! Off unless `LARP_DISCORD=1` (the launcher's Discord Rich Presence switch
-//! sets it). Discord shows "Playing <application name>"; the project's
+//! On unless `LARP_DISCORD=0` (the launcher's Discord Rich Presence switch
+//! sets it when turned off). Discord shows "Playing <application name>"; the project's
 //! application is named Grand Theft Auto VI.
 //!
 //! - `LARP_DISCORD_CLIENT_ID` replaces the project's application id.
@@ -297,9 +297,9 @@ fn connect() -> Option<std::fs::File> {
     None
 }
 
-/// Whether `LARP_DISCORD` turns presence on.
+/// Whether presence is on: unless `LARP_DISCORD` turns it off.
 pub(crate) fn enabled(value: Option<&str>) -> bool {
-    value.is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true" | "yes"))
+    !value.is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no"))
 }
 
 /// `LARP_DISCORD_CLIENT_ID` when it is a decimal id, else the project's.
@@ -569,9 +569,9 @@ mod tests {
     }
 
     #[test]
-    fn presence_is_opt_in_with_the_project_id_by_default() {
-        assert!(!enabled(None) && !enabled(Some("0")) && !enabled(Some("")));
-        assert!(enabled(Some("1")) && enabled(Some(" on ")) && enabled(Some("TRUE")));
+    fn presence_is_on_unless_turned_off_with_the_project_id_by_default() {
+        assert!(enabled(None) && enabled(Some("")) && enabled(Some("1")) && enabled(Some(" on ")));
+        assert!(!enabled(Some("0")) && !enabled(Some(" OFF ")) && !enabled(Some("false")) && !enabled(Some("no")));
         assert_eq!(client_id(None), CLIENT_ID);
         assert_eq!(client_id(Some("abc")), CLIENT_ID);
         assert_eq!(client_id(Some(" 42 ")), "42");
