@@ -44,6 +44,7 @@ printf '%s\n' "$PWD" "$WINEDLLOVERRIDES" "$LARP_DATA_DIR" "$LARP_CACHE_DIR" \
     "$LARP_SHADER_REPLACE" "${PRESSURE_VESSEL_FILESYSTEMS_RW:-}" "${PROTONPATH:-}" "$WINEPREFIX" > "$RECORD.env"
 printf '%s\n' "${LARP_FSR_PATH:-}" "${LARP_DLSS_PATH:-}" "${LARP_MNK_BINDINGS:-}" > "$RECORD.paths"
 printf '%s\n' "${LARP_LOG_FILE:-}" > "$RECORD.log-path"
+printf '%s\n' "${LARP_DISCORD_STATUS:-}" > "$RECORD.discord-status"
 printf '%s\n' "${DXVK_NVAPI_DRS_SETTINGS:-}" > "$RECORD.drs"
 printf '%s\n' "${PROTON_FORCE_NVAPI-unset}" "${VKD3D_FILTER_DEVICE_NAME-unset}" \
     "${DXVK_FILTER_DEVICE_NAME-unset}" "${__GL_SHADER_DISK_CACHE-unset}" \
@@ -216,13 +217,40 @@ mapfile -d '' -t args < "$RECORD"
 
 # Play asks the compositor for real fullscreen, and only Play. A stub
 # interpreter records the helper call so no window manager is needed here.
+# Each helper's call goes to its own record (fullscreen or discord_presence).
 cat > "$scratch/bin/python3" <<'STUB'
 #!/usr/bin/env bash
 set -eu
-printf '%s\0' "$@" > "$RECORD.fullscreen.part"
-mv -T -- "$RECORD.fullscreen.part" "$RECORD.fullscreen"
+name=$(basename -- "$1" .py)
+printf '%s\0' "$@" > "$RECORD.$name.part"
+mv -T -- "$RECORD.$name.part" "$RECORD.$name"
 STUB
 chmod +x "$scratch/bin/python3"
+# Discord Rich Presence is on by default: Play starts its bridge and points
+# the runtime at a status file. Checked here, then turned off for the rest.
+rm -f "$RECORD.discord_presence"
+env -u DISPLAY bash "$run" "$game"
+waited=0
+while [[ ! -e $RECORD.discord_presence ]]; do
+    sleep 0.1
+    waited=$((waited + 1))
+    ((waited < 50)) || { echo 'No Discord helper call was recorded.' >&2; exit 1; }
+done
+mapfile -d '' -t helper < "$RECORD.discord_presence"
+[[ ${helper[0]} == "$package/linux/discord_presence.py" ]]
+[[ ${helper[3]} == --status && ${helper[4]} == "$scratch/cache/discord-status.json" ]]
+[[ ${helper[5]} == --client-id && ${helper[6]} == 1584542792342962239 ]]
+[[ $(<"$RECORD.discord-status") == "Z:${scratch//\//\\}\\cache\\discord-status.json" ]]
+rm -f "$RECORD.discord_presence" "$RECORD.fullscreen"
+for off in 0 off; do
+    env -u DISPLAY LARP_DISCORD=$off bash "$run" "$game"
+    sleep 0.3
+    [[ ! -e $RECORD.discord_presence ]]
+done
+env -u DISPLAY bash "$run" --prepare fast "$game"
+sleep 0.3
+[[ ! -e $RECORD.discord_presence ]]
+export LARP_DISCORD=0
 wait_fullscreen() {
     local waited=0
     while [[ ! -e $RECORD.fullscreen ]]; do
