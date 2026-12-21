@@ -5,7 +5,7 @@
 //!
 //! On unless `LARP_DISCORD=0` (the launcher's Discord Rich Presence switch
 //! sets it when turned off). Discord shows "Playing <application name>"; the project's
-//! application is named Grand Theft Auto VI.
+//! application carries the game's name.
 //!
 //! - `LARP_DISCORD_HIDE` leaves parts out, a comma list of `activity` (what
 //!   the player is doing), `character` and `fps`; the launcher's Discord
@@ -32,7 +32,7 @@ use std::io::{self, Read, Write};
 use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-/// The project's Discord application ("Grand Theft Auto VI"). Public, not a secret.
+/// The project's Discord application, named after the game. Public, not a secret.
 const CLIENT_ID: &str = "1584542792342962239";
 const PROJECT: &str = "smirnoff-vICE";
 const DOWNLOAD_URL: &str = "https://github.com/ayozetr/smirnoff-vICE";
@@ -616,8 +616,8 @@ mod tests {
         assert!(a.contains(r#""buttons":[{"label":"Download","url":"https://github.com/ayozetr/smirnoff-vICE"}]"#));
         assert!(!a.contains("assets"));
         assert!(a.starts_with('{') && a.ends_with('}'));
-        let with_image = activity_json(&s, 100, Some("gta6"));
-        assert!(with_image.contains(r#""large_image":"gta6""#));
+        let with_image = activity_json(&s, 100, Some("cover"));
+        assert!(with_image.contains(r#""large_image":"cover""#));
         let j = set_activity(7, &a, 3);
         assert!(j.contains(r#""cmd":"SET_ACTIVITY""#) && j.contains(r#""pid":7"#));
         assert!(j.contains(r#""nonce":"svice-3""#) && j.ends_with(r#""nonce":"svice-3"}"#));

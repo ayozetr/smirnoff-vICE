@@ -2888,10 +2888,10 @@ const SPRINT_TAP_OFF: Duration = Duration::from_millis(90);
 /// How the optional dedicated `Sprint` key behaves while moving (`SprintMode` in bindings.ini).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum SprintMode {
-    /// A tapped over and over while moving (GTA Standard layout full sprint).
+    /// A tapped over and over while moving (the title's Standard layout full sprint).
     #[default]
     TapA,
-    /// A held while moving (GTA Standard layout jog / Hold-to-Sprint).
+    /// A held while moving (the title's Standard layout jog / Hold-to-Sprint).
     HoldA,
     /// Left stick clicked once as the player starts moving (Standard FPS preset; crouches on default layout).
     Click,

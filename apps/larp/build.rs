@@ -53,7 +53,7 @@ fn version_resource() {
     let version = env!("CARGO_PKG_VERSION");
     let mut res = winresource::WindowsResource::new();
     res.set("ProductName", "smirnoff-vICE")
-        .set("FileDescription", "smirnoff-vICE: Xbox Series compatibility layer for GTA VI")
+        .set("FileDescription", "smirnoff-vICE: Xbox Series compatibility layer")
         .set("CompanyName", "ayozetr")
         .set("LegalCopyright", "smirnoff-vICE by ayozetr, based on VODKA and larp. GPL-3.0-or-later")
         .set("OriginalFilename", "svice.exe")
