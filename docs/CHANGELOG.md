@@ -1,8 +1,10 @@
 # Changelog
 
-## 0.9.0 - NVIDIA on Proton fixes, 12 GB VRAM tuning and smirnoff-vICE branding
+## 1.0.0 - First release: NVIDIA on Proton fixes, 12 GB VRAM tuning and Discord Rich Presence
 
-**Upgrade from v0.8.1.** The shader cache is rebuilt once on the first launch: two shader translator fixes change its key. Settings, saves and the prefix stay as they are.
+The first release of smirnoff-vICE, on VODKA v0.8.1. Earlier development builds called themselves 0.9.0.
+
+**Upgrade from VODKA v0.8.1.** The shader cache is rebuilt once on the first launch: two shader translator fixes change its key. Settings, saves and the prefix stay as they are.
 
 ### NVIDIA on Linux (Proton)
 - End the title with `ExitProcess` under Wine, so the NVIDIA driver commits its shader disk cache instead of rebuilding about 7,000 pipelines on every launch (VODKA #3844, by HombaGay420).
