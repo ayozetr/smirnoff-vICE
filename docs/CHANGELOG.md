@@ -49,6 +49,7 @@
 - Give strand hair the sun's tiled shadows at `rt_local_shadows` Low, so hair lit from behind no longer glows (VODKA #4595, by VGLALALA).
 - `LARP_UPSCALER_SCALE` also takes the mode words (`quality`, `balanced`, `performance` and the rest), not only a number (VODKA #4642, by tckqt, after hajrs).
 - Frame-rate caps from 20 to 60 FPS in steps of 5 in F10 and the launcher, so 25, 35, 45, 50 and 55 are new (VODKA #4813, by VGLALALA, after whisper612, and VODKA #4747, by HombaGay420).
+- A frame-rate cap other than 60 (such as 30, 36 or 45) holds when the title asks for 60 Hz at boot or after a display change, and a 25 cap holds when it asks for 30 Hz (VODKA #4953, by Spencer0187, and #4992, by Ibn-batutta).
 - **Skip intro videos** also skips the Bink intro movie (VODKA #4673, by VGLALALA).
 
 ### Shaders
@@ -63,6 +64,7 @@
 - Split barriers are kept with `LARP_BARRIER_MERGE=0` (VODKA #4719, by manustik), and pipeline lists saved with a UTF-8 signature keep their first entry (VODKA #4686, by justlacia).
 - F10 changes made under Default are kept when switching to or exporting another profile, and "Shaders ready" refers to the console each preparation mode prepared (VODKA #4746 and #4748, by Mattouriste).
 - Toggling `LARP_SL_BUFFERS`, `LARP_COALESCE_SENDS`, `LARP_DROP_UNBUILT_RT`, `LARP_TURN_LIMIT` or `LARP_GL_CACHE_GUARD` no longer makes the next start prepare pipelines from scratch (VODKA #4759, by notgoodatstocks).
+- Turning on the D3D12 debug layer, GPU-based validation or DRED no longer makes the next start prepare pipelines from scratch (VODKA #4914, by SenfsSaat).
 - Vertex and sparse buffer ranges are summed without overflowing, and a DRED page fault cut to 48 bits is reported as its sign-extended address (VODKA #4760, #4762 and #4764, by notgoodatstocks).
 - Two CI checks inherited from VODKA pass again: release evidence with short Windows temp paths (VODKA #4730) and ShellCheck on the Linux launcher test (VODKA #3307), both by hodenbaer.
 

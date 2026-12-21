@@ -44,6 +44,8 @@ smirnoff-vICE starts from VODKA v0.8.1 (commit `da4549a`), itself a fork of larp
 | VODKA #4746, #4748 | Mattouriste | F10 changes under Default survive profile switches and exports; "Shaders ready" follows the console each mode prepared |
 | VODKA #4813, #4747 | VGLALALA (after whisper612), HombaGay420 | Frame-rate caps from 20 to 60 in steps of 5 |
 | VODKA #3994, #867 | Davery239, mrsevillator | Discord Rich Presence from the game, turned on by the launcher's switch; passed on to Discord on Linux by `linux/discord_presence.py` |
+| VODKA #4953, #4992 | Spencer0187, Ibn-batutta | A configured frame-rate cap other than 60 holds when the title asks for 60 Hz, and 25 holds when it asks for 30 Hz |
+| VODKA #4914 | SenfsSaat | The D3D12 debug layer, GPU-based validation and DRED switches keep the warm manifest |
 | larp-gtx-edition `1d37057`, `532e234` | Ozan Balci | `LARP_TIGHT_RESERVE` and `LARP_KEPT_TRIM_LARGEST` |
 | VIne-xmem `b8d4653` | Tim van Oudheusden | Fallback when Wine lacks `GetAddrInfoExA` |
 
@@ -65,6 +67,9 @@ smirnoff-vICE starts from VODKA v0.8.1 (commit `da4549a`), itself a fork of larp
 | VODKA #4775, #4782, #4761, #4763 | The reviewer asked for changes |
 | VODKA #4783, #4802, #4801, #4854 | DLSS 5 neural rendering, Multi Frame Generation and HDR with DLSS 5: not used on an RTX 3060 |
 | VODKA #4809 to #4833 (VGLALALA's launcher batch), #4786, #4850 | Large launcher features without review, several for Windows only (Defender, Adrenalin, Zen 5) |
+| VODKA #4880, #4881, #4875 | Save retries, a free-space check before saving and the end-of-title cleanup deadline: the reviewer found delays that can outlast the shutdown grace and a spawn that can panic, too risky for saves |
+| VODKA #4884 | Shows the real NVIDIA vendor when dxvk-nvapi is off; `linux/run.sh` turns dxvk-nvapi on, and the test machine already reports `vendor=Nvidia` |
+| VODKA #5057 | Keeps the warm manifest with three overlay switches this tree does not have |
 | FSR frame generation, Anti-Lag 2 and XeSS pull requests | Aimed at AMD and Intel; NVIDIA cards use DLSS |
 | linux-native (Vulkan) | A separate engine, not a patch; about 20 FPS on an RTX 3060 against about 28 here |
 | [AmericasLauncher](https://github.com/isaac-btw/AmericasLauncher) and [its Linux edition](https://github.com/isaac-btw/AmericasLauncher-linux) | A Windows launcher (C#) that builds and starts several layers; on Linux it runs under Wine, and its one Linux runner is a script with one person's paths. This project has its own launcher |
