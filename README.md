@@ -80,6 +80,10 @@ export LARP_UPSCALER_SCALE=performance   # or a number: 0.67 quality (the Series
 export LARP_FRAME_RATE=60
 ```
 
+## Discord Rich Presence
+
+Turn on **Discord Rich Presence** in the launcher's Game tab, or set `LARP_DISCORD=1`. Discord then shows *Playing Grand Theft Auto VI* with the session time, what you are doing (on foot, driving a named car, flying, in a cutscene or the menus), the character and the frame rate, and a **Download** button that opens this repository. Discord does not show your own buttons to you, only to others. On Linux, `linux/run.sh` passes the presence on to the desktop Discord client (native, Flatpak or Snap) with `linux/discord_presence.py`, since Proton does not connect the game to it. `LARP_DISCORD_CLIENT_ID` uses another Discord application and `LARP_DISCORD_IMAGE` names one of its art assets for the large picture.
+
 ## Building
 
 The layer is written in Rust and targets `x86_64-pc-windows-msvc` (Rust 1.98.1, pinned in `rust-toolchain.toml`). The `Build` workflow compiles `main` and every working branch on GitHub Actions (`windows-2025` for `svice.exe`, `ubuntu-22.04` for the native Linux launcher) and keeps `svice-win64.zip` and `svice-linux-x86_64.tar.gz` as artifacts of the run for 14 days.

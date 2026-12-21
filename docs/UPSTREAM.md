@@ -43,6 +43,7 @@ smirnoff-vICE starts from VODKA v0.8.1 (commit `da4549a`), itself a fork of larp
 | VODKA #4759, #4760, #4762, #4764 | notgoodatstocks | Four runtime-only switches keep the warm manifest; overflow-safe vertex and sparse ranges; 48-bit DRED page faults read as sign-extended |
 | VODKA #4746, #4748 | Mattouriste | F10 changes under Default survive profile switches and exports; "Shaders ready" follows the console each mode prepared |
 | VODKA #4813, #4747 | VGLALALA (after whisper612), HombaGay420 | Frame-rate caps from 20 to 60 in steps of 5 |
+| VODKA #3994, #867 | Davery239, mrsevillator | Discord Rich Presence from the game, turned on by the launcher's switch; passed on to Discord on Linux by `linux/discord_presence.py` |
 | larp-gtx-edition `1d37057`, `532e234` | Ozan Balci | `LARP_TIGHT_RESERVE` and `LARP_KEPT_TRIM_LARGEST` |
 | VIne-xmem `b8d4653` | Tim van Oudheusden | Fallback when Wine lacks `GetAddrInfoExA` |
 
