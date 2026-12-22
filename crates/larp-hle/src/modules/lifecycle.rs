@@ -359,36 +359,20 @@ fn end() {
     larp_gpu::dlss::nr::clean_exit(0);
     let switch = std::env::var_os("LARP_CLEAN_EXIT");
     let wine = larp_gpu::runs_under_wine();
-    let frame_generation = larp_gpu::streamline::active() || larp_gpu::dlssfg::running().is_some();
-    let clean = clean_exit(switch.as_deref(), wine, frame_generation);
+    // Even without generated frames, Streamline may own the swap chain.
+    let streamline = larp_gpu::streamline::active();
+    let frame_generation = larp_gpu::dlssfg::running().is_some() || larp_gpu::dlssfg::xess_presents();
+    let clean = clean_exit(switch.as_deref(), wine, streamline || frame_generation)
+        && prepare_clean_exit();
     tracing::info!(
-        clean,
-        wine,
-        frame_generation,
-        switch = ?switch,
-        "title: process ends with {}",
+        wine, streamline, frame_generation, switch = ?switch,
+        "title: calling {}",
         if clean { "ExitProcess" } else { "TerminateProcess" }
     );
-    if clean {
-        // `ExitProcess` can take a minute under Wine (#3844): hide the
-        // title's windows first so the game visibly closes at once, and
-        // arm a watchdog that falls back to `TerminateProcess`.
-        let hidden = hide_windows();
-        let timeout = clean_exit_timeout(std::env::var_os("LARP_CLEAN_EXIT_TIMEOUT_MS").as_deref());
-        tracing::info!(
-            hidden,
-            timeout_ms = timeout.map(|t| t.as_millis() as u64),
-            "title: windows hidden, ExitProcess watchdog armed"
-        );
-        if let Some(timeout) = timeout {
-            arm_exit_watchdog(timeout);
-        }
-    }
     larp_core::logging::shutdown();
     if clean {
-        // SAFETY: ends this process normally. Under Wine only this runs the
-        // host's exit handlers, where NVIDIA's driver commits its shader
-        // disk cache (#3842); `TerminateProcess` loses it every run.
+        // SAFETY: end this process normally so the Wine host exit handlers
+        // can commit NVIDIA's driver shader cache (#3842).
         unsafe { windows_sys::Win32::System::Threading::ExitProcess(0) };
     }
     // SAFETY: ends this process, as the console ends a suspended title.
@@ -398,12 +382,12 @@ fn end() {
 /// Whether `end` ends the process with `ExitProcess` (DLL teardown and,
 /// under Wine, the host's exit handlers) instead of `TerminateProcess`.
 /// `LARP_CLEAN_EXIT=1`/`0` decides; otherwise only under Wine, and not
-/// while frame generation runs (its threads must not see DLL teardown).
-fn clean_exit(env: Option<&std::ffi::OsStr>, wine: bool, frame_generation: bool) -> bool {
+/// with Streamline or frame generation (avoid DLL teardown under their threads).
+fn clean_exit(env: Option<&std::ffi::OsStr>, wine: bool, teardown_risk: bool) -> bool {
     match env.and_then(|v| v.to_str()).map(str::trim) {
         Some("1") => true,
         Some("0") => false,
-        _ => wine && !frame_generation,
+        _ => wine && !teardown_risk,
     }
 }
 
@@ -421,26 +405,46 @@ fn clean_exit_timeout(env: Option<&std::ffi::OsStr>) -> Option<Duration> {
     }
 }
 
+/// Hide the windows first because Wine can take a minute to exit. Count
+/// visible windows, since an asynchronous hide request may still be pending.
+fn prepare_clean_exit() -> bool {
+    let visible_windows = hide_windows();
+    let Some(timeout) = clean_exit_timeout(std::env::var_os("LARP_CLEAN_EXIT_TIMEOUT_MS").as_deref()) else {
+        tracing::info!(visible_windows, "title: ExitProcess watchdog disabled");
+        return true;
+    };
+    let timeout_ms = timeout.as_millis() as u64;
+    match arm_exit_watchdog(timeout) {
+        Ok(()) => {
+            tracing::info!(visible_windows, timeout_ms, "title: ExitProcess watchdog started");
+            true
+        }
+        Err(error) => {
+            tracing::warn!(
+                visible_windows, timeout_ms, %error,
+                "title: ExitProcess watchdog failed to start, falling back to TerminateProcess"
+            );
+            false
+        }
+    }
+}
+
 /// Ends the process with `TerminateProcess` if `ExitProcess` has not
 /// finished after `timeout`. This covers a stall before `ExitProcess` ends
 /// the other threads (e.g. waiting for the loader lock); a stall after that
 /// point also ends this thread, and only the hidden windows remain.
-fn arm_exit_watchdog(timeout: Duration) {
-    let spawned = std::thread::Builder::new()
+fn arm_exit_watchdog(timeout: Duration) -> std::io::Result<()> {
+    std::thread::Builder::new()
         .name("larp: exit watchdog".into())
         .spawn(move || {
             std::thread::sleep(timeout);
-            // Logging is shut down by now; stderr is all that is left.
-            eprintln!(
-                "larp: ExitProcess did not finish within {} ms, ending with TerminateProcess",
-                timeout.as_millis()
-            );
+            // Logging may already be down. Ignore errors from a closed stderr.
+            use std::io::Write;
+            let _ = writeln!(std::io::stderr(), "larp: clean exit timed out, calling TerminateProcess");
             // SAFETY: ends this process, as `end` does without a clean exit.
             unsafe { TerminateProcess(GetCurrentProcess(), 0) };
-        });
-    if let Err(e) = spawned {
-        tracing::warn!(%e, "title: exit watchdog not started");
-    }
+        })
+        .map(drop)
 }
 
 /// Hides this process's visible top-level windows. Windows of other threads
@@ -485,8 +489,8 @@ fn hide_windows() -> usize {
 #[cfg(test)]
 mod exit_tests {
     use super::{CLEAN_EXIT_TIMEOUT, clean_exit, clean_exit_timeout};
-    use std::time::Duration;
     use std::ffi::OsStr;
+    use std::time::Duration;
 
     #[test]
     fn clean_exit_only_under_wine_without_frame_generation() {

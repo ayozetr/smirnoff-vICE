@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.1.0 - Unreleased: VODKA v0.9.0 base
+
+smirnoff-vICE now builds on VODKA v0.9.0 instead of v0.8.1. Our own changes stay on top: the NVIDIA on Proton fixes, the 12 GB VRAM switches, frame-rate caps, held title settings, Discord Rich Presence and the GitHub-only updater.
+
+**Upgrade from 1.0.0.** The shader cache is rebuilt once: the translator and the shader pack change. Settings, saves and the prefix stay as they are. Replace `svice.exe` and `shader-replace/` together: v0.9.0 shaders use a 9-bit lighting-tile layout that older packs lack.
+
+### From VODKA v0.9.0
+- Smooth frame pacing on by default, switchable in F10 under Smoothness and response.
+- The plain-zlib disk store that caused freezes of several seconds while driving stays off (VODKA #4993).
+- Texture sharpness with upscaling, 16x anisotropic filtering on by default and an opt-in for full-detail reflections.
+- Ray Reconstruction guided by the water surface, a DLSS model chosen by card, and the INT8 suggestion for RTX 20 and 30 cards.
+- Night fixes for building glass, distant windows, clothing, hair and headlights; Rain Fix on by default in free roam.
+- Mouse look recovers after an overlay takes the mouse (VODKA #4069), and a bad `bindings.ini` line no longer turns keyboard and mouse off (VODKA #5182).
+- A Benchmark page in the launcher, more output resolutions and recovery of saves stored under the wrong ID.
+
+### Kept from smirnoff-vICE on the new base
+- Where v0.9.0 has a later form of a pull request brought in for 1.0.0 (#3844, #4381, #4746, #4748, #4584, #4684, #4803 and others), that form replaces ours.
+- `LARP_ALIAS_FIX`, `LARP_TIGHT_RESERVE`, `LARP_KEPT_TRIM_LARGEST`, the 12 GiB alias-pool sharing threshold and the 8-frame card-pressure raise stay. The translator thread priorities from #4638 are gone: v0.9.0 rebuilt the submit path.
+- DLSS Super Resolution stays resident by default (VODKA #4412), which v0.9.0 does not have.
+- Frame-rate caps, held title settings, shadow pipeline waits, the material mask decode, number-pad keys, flight prompts, Skip intro videos, the NVIDIA shader cache guard and Discord Rich Presence are unchanged.
+- The Benchmark page downloads VODKA's VIrage package from VODKA's v0.9.0 release, checked by SHA-256.
+- Runtime and launcher messages name `svice.exe`; the Linux shader preparation summary is found again in the `svice` log.
+
 ## 1.0.0 - First release: NVIDIA on Proton fixes, 12 GB VRAM tuning and Discord Rich Presence
 
 The first release of smirnoff-vICE, on VODKA v0.8.1. Earlier development builds called themselves 0.9.0.

@@ -1,6 +1,6 @@
 # Upstream work in smirnoff-vICE
 
-smirnoff-vICE starts from VODKA v0.8.1 (commit `da4549a`), itself a fork of larp. Fixes from VODKA's open pull requests and from other GPL-3.0 forks are brought in one topic at a time, each with credit in its commit, in [CHANGELOG.md](CHANGELOG.md) and in the README.
+smirnoff-vICE started from VODKA v0.8.1 (commit `da4549a`), itself a fork of larp, and moved to VODKA v0.9.0 (tag `v0.9.0`) for 1.1.0. Most pull requests in the table below are part of v0.9.0 now; where v0.9.0 has a later form of a change, that form is the one kept. Fixes from VODKA's open pull requests and from other GPL-3.0 forks are brought in one topic at a time, each with credit in its commit, in [CHANGELOG.md](CHANGELOG.md) and in the README.
 
 ## Brought in
 

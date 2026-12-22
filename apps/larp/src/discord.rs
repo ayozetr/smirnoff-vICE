@@ -185,7 +185,7 @@ fn activity() -> Activity {
         Seat::None => Activity::OnFoot,
         Seat::Driver => Activity::Driving,
         Seat::BoatDriver => Activity::Boating,
-        Seat::AircraftPilot => Activity::Flying,
+        Seat::AircraftPilot | Seat::DronePilot => Activity::Flying,
         Seat::Passenger => Activity::Passenger,
     }
 }

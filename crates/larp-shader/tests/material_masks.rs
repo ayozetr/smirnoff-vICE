@@ -1,7 +1,7 @@
 //! `CS_GenerateMaterialMasks` (f0c91b4d2578f5bf) decodes the G-buffer's specular
 //! color as x^2 * (2 - x^2): `v_fma_f32 v24, -v39, v39, 2.0` times
 //! `v_mul_legacy_f32 v7, v39, v39` in the title's code, for each channel.
-//! Ray Reconstruction's guide conversion (`larp-gpu` `rr/convert.rs`, `f0sq`)
+//! Ray Reconstruction's guide conversion (`larp-gpu` `rr/convert.rs`)
 //! decodes the same texture.
 //!
 //! Here, not in `src/`: a test there would change the key of every kept translation.

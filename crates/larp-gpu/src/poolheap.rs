@@ -1752,8 +1752,7 @@ fn common_bytes_on_pages(
 /// smaller member's size and skipping already-detached members avoids
 /// cascading detachments onto compatible smaller textures, while clearing
 /// the detached member's row/column in `shares` keeps `shares` consistent
-/// with `pages_of`. The order is a heuristic: on ties it can detach more
-/// members than the smallest set that would resolve every conflict.
+/// with `pages_of`.
 fn isolate_tiled_conflicts(
     sizes: &[u64],
     conflicts: &mut [(usize, usize)],
