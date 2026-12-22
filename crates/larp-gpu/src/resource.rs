@@ -4163,6 +4163,9 @@ pub(crate) mod placed_unmap_tests {
         ) {
             return;
         }
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         let memory = Box::new([0u8; 256]);
         let at = memory.as_ptr() as u64;
         let first = anchor(at);

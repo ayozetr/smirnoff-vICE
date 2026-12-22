@@ -3836,6 +3836,23 @@ pub(crate) fn host() -> Option<&'static Host> {
     host_for(HostUse::Gameplay).ok()
 }
 
+/// The device for a test, or none on a PC without a hardware adapter, such
+/// as a hosted CI runner. An adapter that gives no device fails the test.
+#[cfg(test)]
+pub(crate) fn host_or_skip() -> Option<&'static Host> {
+    let found = host();
+    if found.is_none() {
+        // SAFETY: each interface and descriptor is returned by this factory.
+        let adapter = unsafe {
+            let factory = CreateDXGIFactory2::<IDXGIFactory4>(DXGI_CREATE_FACTORY_FLAGS(0)).unwrap();
+            (0..).map_while(|i| factory.EnumAdapters1(i).ok()).any(|a| a.GetDesc1().is_ok_and(|desc| hardware_adapter(&desc)))
+        };
+        assert!(!adapter, "the D3D12 adapter gave no device");
+        eprintln!("no D3D12 hardware adapter: skipped");
+    }
+    found
+}
+
 fn parse_bg_mode(value: &str) -> Option<D3D12_BACKGROUND_PROCESSING_MODE> {
     match value.trim() {
         "" | "default" => None,

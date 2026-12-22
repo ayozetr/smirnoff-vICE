@@ -8679,6 +8679,9 @@ mod arena_tests {
         ) {
             return;
         }
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         let len = PLACEMENT + 1;
         for (shared, spare, allowed) in [
             (true, true, true),

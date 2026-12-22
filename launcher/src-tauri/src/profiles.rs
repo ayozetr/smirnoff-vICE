@@ -1258,7 +1258,10 @@ mod tests {
         )
         .unwrap();
         let error = edit(&file, config, Action::Import(file.clone())).unwrap_err();
-        assert!(error.to_string().contains("Creating"), "{error:#}");
+        // The file in the way stops Windows when it creates the folder, and
+        // Linux already when it opens the old config.
+        let expected = if cfg!(windows) { "Creating" } else { "Opening" };
+        assert!(error.to_string().contains(expected), "{error:#}");
         assert!(!ini.exists());
     }
 }

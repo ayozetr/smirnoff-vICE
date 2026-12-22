@@ -1242,7 +1242,8 @@ mod tests {
 
     #[test]
     fn invalid_signed_model_stops_discovery_even_with_a_silent_driver() {
-        let root = std::env::temp_dir().join(format!("larp-nr-invalid-{}", std::process::id()));
+        // TEMP can hold a short name (RUNNER~1), which counts as a redirect.
+        let root = std::env::current_exe().unwrap().with_file_name(format!("larp-nr-invalid-{}", std::process::id()));
         std::fs::create_dir(&root).unwrap();
         let dll = root.join(RUNTIME);
         std::fs::write(&dll, b"not a signed model").unwrap();

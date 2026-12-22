@@ -208,6 +208,9 @@ mod tests {
             return;
         }
         assert!(!idle_low());
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         let memory = Box::new([0u8; 256]);
         let owner = super::super::placed_unmap_tests::anchor(memory.as_ptr() as u64);
         let copy = super::super::host_copy(owner.get()).unwrap();
@@ -226,6 +229,9 @@ mod tests {
                 cmd.env("LARP_RESIDENCY_IDLE_LOW", "1");
             },
         ) {
+            return;
+        }
+        if crate::host::host_or_skip().is_none() {
             return;
         }
         let memory = Box::new([0u8; 256]);
