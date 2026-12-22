@@ -212,6 +212,8 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_PLACE_MOVE", "LARP_COPY_ADMIT_RESERVE_MB", "LARP_COPY_SLAB_BUDGET", "LARP_COPY_SLAB_BINS", "LARP_COPY_SLAB_REUSE",
     "LARP_TIGHT_RESERVE", "LARP_KEPT_TRIM_LARGEST",
     "LARP_BIND_SPARE_TRIM", "LARP_IDLE_INDIRECT_CAP_MB",
+    // How the card's use is counted (`crate::cardpages`).
+    "LARP_CARD_PAGES",
     "LARP_ASYNC_CLOSE", "LARP_CBV_SCRATCH_REUSE", "LARP_SECONDARY_MIP_BIAS",
     // Changes pipelines, but so does the settings file: `Parts::aniso16` has the outcome.
     "LARP_ANISO_16",

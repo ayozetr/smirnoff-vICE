@@ -51,7 +51,14 @@ pub(super) fn wait(event: HANDLE, what: &str, on_slow: impl FnOnce()) {
         if result == WAIT_OBJECT_0 {
             let elapsed = start.elapsed();
             if elapsed >= Duration::from_secs(1) {
-                tracing::warn!(what, ms = elapsed.as_millis() as u64, "card wait ended");
+                let [card_room_mb, moved_off_card_mb] = crate::cardpages::now_mb();
+                tracing::warn!(
+                    what,
+                    ms = elapsed.as_millis() as u64,
+                    card_room_mb,
+                    moved_off_card_mb,
+                    "card wait ended"
+                );
             }
             return;
         }

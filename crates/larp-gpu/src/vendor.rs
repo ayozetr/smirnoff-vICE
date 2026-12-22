@@ -189,6 +189,9 @@ pub(crate) struct HostPolicy {
     pub copy_queue_parallel: bool,
     pub tiled_alias_allowed: bool,
     pub whole_buffers: bool,
+    /// Allocations of their own past 2 MiB are backed by whole pages of it
+    /// (`crate::cardpages`). Measured on NVIDIA's Windows driver only.
+    pub whole_card_pages: bool,
     pub limit_pager_budget: bool,
     pub drop_unbuilt_rt: bool,
     pub keep_blas_compaction: bool,
@@ -276,6 +279,7 @@ impl HostPolicy {
             copy_queue_parallel: copy_queue_parallel(native_nvidia, setting("LARP_COPY_QUEUE_PARALLEL").as_deref()),
             tiled_alias_allowed,
             whole_buffers: setting("LARP_WINE_NO_SPARSE").map_or(nvidia_wine, |v| v.trim() != "0"),
+            whole_card_pages: native_nvidia,
             limit_pager_budget: nvidia_wine,
             drop_unbuilt_rt: drop_unbuilt_for(amd, setting("LARP_DROP_UNBUILT_RT").as_deref()),
             keep_blas_compaction: amd,
@@ -359,6 +363,7 @@ impl HostPolicy {
             (!self.copy_queue_parallel, "one-hardware-queue"),
             (self.tiled_alias_allowed, "tiled-alias-allowed"),
             (self.whole_buffers, "whole-buffers"),
+            (self.whole_card_pages, "whole-card-pages"),
             (self.limit_pager_budget, "pager-cap"),
             (self.drop_unbuilt_rt, "drop-unbuilt-rt"),
             (self.keep_blas_compaction, "blas-compaction"),

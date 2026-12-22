@@ -117,7 +117,8 @@ pub(crate) struct Figures {
     pub(crate) budget: u64,
     /// The system's own budget.
     pub(crate) system: u64,
-    /// The card's own memory in use, by the system's count.
+    /// The card's own memory in use: the system's count, and what that
+    /// leaves out (`crate::cardpages`).
     pub(crate) used: u64,
 }
 
@@ -288,10 +289,9 @@ fn capped_budget(system: u64, asked: u64) -> u64 {
 
 /// Sample after a large allocation without resetting this frame's placement accounting.
 pub(crate) fn fresh_figures() -> Option<Figures> {
-    crate::host::host().and_then(|h| h.video_memory()).map(|[system, used, ..]| Figures {
-        budget: effective_budget(system),
-        system,
-        used,
+    crate::host::host().and_then(|h| h.video_memory()).map(|[system, used, ..]| {
+        let budget = effective_budget(system);
+        Figures { budget, system, used: used.saturating_add(crate::cardpages::past_count(budget)) }
     })
 }
 
@@ -695,6 +695,7 @@ fn summary(level: u32, pool: u64, pool_budget: u64, refused: u64, f: Figures, in
         crate::heaps::card_free_mb();
     let (slab_live, slab_kept) = crate::ownedslab::stats();
     let rt = crate::rt::memory();
+    let [card_room_mb, moved_off_card_mb] = crate::cardpages::now_mb();
     #[cfg(windows)]
     let [ram_mb, committed_mb, pc_ram_free_mb, pc_commit_free_mb] = host_memory_mb();
     #[cfg(not(windows))]
@@ -722,6 +723,12 @@ fn summary(level: u32, pool: u64, pool_budget: u64, refused: u64, f: Figures, in
         pool_free_mb = ?pool_free_mb,
         pool_order = "medium,targets,4KiB,large,huge",
         card_mb = mb(f.used),
+        // Of card_mb, what the system's count leaves out (`crate::cardpages`):
+        // the system's own figure is card_mb less this.
+        past_count_mb = mb(crate::cardpages::added()),
+        page_tails_mb = mb(crate::cardpages::tails()),
+        moved_off_card_mb,
+        card_room_mb,
         budget_mb = mb(f.budget),
         target_mb = mb(f.target()),
         budget_samples = interval.samples,

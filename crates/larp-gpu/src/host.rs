@@ -21965,6 +21965,7 @@ impl Meter {
             });
             if thresh > 0 && u64::from(dt_us) >= thresh && !crate::pipeline::startup_active() {
                 let (recovers, wait_us) = FRAME_BATCH_STATS.get().map_or((0, 0), |take| take());
+                let [card_room_mb, moved_off_card_mb] = crate::cardpages::now_mb();
                 // Samples overlap across workers and nested waits. They
                 // cannot be summed or subtracted from wall-clock time.
                 tracing::warn!(
@@ -21991,6 +21992,8 @@ impl Meter {
                     making = crate::pipeline::making(),
                     batch_recovers = (recovers != 0).then_some(recovers),
                     batch_wait_ms = (wait_us != 0).then_some(wait_us as f64 / 1e3),
+                    card_room_mb,
+                    moved_off_card_mb,
                     "hitch: frame interval exceeded threshold"
                 );
                 if let Some(sample) = detail {

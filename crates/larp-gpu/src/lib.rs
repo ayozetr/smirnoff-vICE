@@ -34,6 +34,7 @@ mod refill;
 mod sparse;
 pub mod cardmem;
 mod hostmem;
+mod cardpages;
 mod poolheap;
 mod ownedslab;
 mod directslab;
