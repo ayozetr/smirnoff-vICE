@@ -46,6 +46,9 @@ smirnoff-vICE started from VODKA v0.8.1 (commit `da4549a`), itself a fork of lar
 | VODKA #3994, #867 | Davery239, mrsevillator | Discord Rich Presence from the game, turned on by the launcher's switch; passed on to Discord on Linux by `linux/discord_presence.py` |
 | VODKA #4953, #4992 | Spencer0187, Ibn-batutta | A configured frame-rate cap other than 60 holds when the title asks for 60 Hz, and 25 holds when it asks for 30 Hz |
 | VODKA #4914 | SenfsSaat | The D3D12 debug layer, GPU-based validation and DRED switches keep the warm manifest |
+| VODKA #5313, #5365, #5377, #5308, #5337 | o-raskin, Ibn-batutta | Card memory DXGI leaves out (native NVIDIA only), upload waiters woken when space returns, texture space rechecked after an arena failure, stale ray tracing returns rejected after a pool drain, cap evictions counted once |
+| VODKA #5297, #5293, #5289 | rdj415 | The last good save survives a truncated manifest; a startup read error no longer wipes launcher profiles; cleanup keeps the last usable story backup |
+| VODKA #5307 | harkis123 | Seven v0.9.0 tests that failed on GitHub's runners |
 | larp-gtx-edition `1d37057`, `532e234` | Ozan Balci | `LARP_TIGHT_RESERVE` and `LARP_KEPT_TRIM_LARGEST` |
 | VIne-xmem `b8d4653` | Tim van Oudheusden | Fallback when Wine lacks `GetAddrInfoExA` |
 
@@ -69,6 +72,7 @@ smirnoff-vICE started from VODKA v0.8.1 (commit `da4549a`), itself a fork of lar
 | VODKA #4809 to #4833 (VGLALALA's launcher batch), #4786, #4850 | Large launcher features without review, several for Windows only (Defender, Adrenalin, Zen 5) |
 | VODKA #4880, #4881, #4875 | Save retries, a free-space check before saving and the end-of-title cleanup deadline: the reviewer found delays that can outlast the shutdown grace and a spawn that can panic, too risky for saves |
 | VODKA #4884 | Shows the real NVIDIA vendor when dxvk-nvapi is off; `linux/run.sh` turns dxvk-nvapi on, and the test machine already reports `vendor=Nvidia` |
+| VODKA #5277 | Changes when FSR frame generation pauses and resumes, on by default; the reviewer found frames that toggle generation, generation starting on loading screens and sleeps of up to 125 ms, still unanswered |
 | VODKA #5057 | Keeps the warm manifest with three overlay switches this tree does not have |
 | FSR frame generation, Anti-Lag 2 and XeSS pull requests | Aimed at AMD and Intel; NVIDIA cards use DLSS |
 | linux-native (Vulkan) | A separate engine, not a patch; about 20 FPS on an RTX 3060 against about 28 here |

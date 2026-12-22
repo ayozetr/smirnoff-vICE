@@ -15,6 +15,13 @@ smirnoff-vICE now builds on VODKA v0.9.0 instead of v0.8.1. Our own changes stay
 - Mouse look recovers after an overlay takes the mouse (VODKA #4069), and a bad `bindings.ini` line no longer turns keyboard and mouse off (VODKA #5182).
 - A Benchmark page in the launcher, more output resolutions and recovery of saves stored under the wrong ID.
 
+### VODKA pull requests after v0.9.0
+- Count the card memory DXGI leaves out of its figures, on native NVIDIA drivers (VODKA #5313, by o-raskin).
+- Wake upload waiters when space returns, recheck texture space after an arena failure, and count cap evictions once per trim (VODKA #5365, #5377, #5337, by Ibn-batutta).
+- Reject stale ray tracing returns after a pool drain (VODKA #5308, by Ibn-batutta).
+- Keep the last good save when an older-format manifest is truncated, keep launcher profiles and paths after a startup read error, and keep the last usable story backup during cleanup (VODKA #5297, #5293, #5289, by rdj415).
+- Fix seven v0.9.0 tests that failed on GitHub's runners (VODKA #5307, by harkis123).
+
 ### Kept from smirnoff-vICE on the new base
 - Where v0.9.0 has a later form of a pull request brought in for 1.0.0 (#3844, #4381, #4746, #4748, #4584, #4684, #4803 and others), that form replaces ours.
 - `LARP_ALIAS_FIX`, `LARP_TIGHT_RESERVE`, `LARP_KEPT_TRIM_LARGEST`, the 12 GiB alias-pool sharing threshold and the 8-frame card-pressure raise stay. The translator thread priorities from #4638 are gone: v0.9.0 rebuilt the submit path.
