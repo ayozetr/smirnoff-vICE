@@ -82,7 +82,7 @@ smirnoff-vICE starts from VODKA v0.8.1 (commit `da4549a`), itself a fork of larp
 
 - **Leonida's notes** on the story save format (JSAV and ASAV containers) and on mapping a keyboard to pad buttons through GameInput, if the launcher ever converts saves or the prompts need another look. Its notes on audio banks and radio stations cover the game's music.
 - **foxhound's ambient stand-in** (`crates/victory-gpu/src/ambient.rs`, after VIctory-Belobug-AMD). With `LARP_RT=off` every ray misses and interiors go dark; foxhound estimates the missing light from the title's own radiance cache right after its diffuse resolve pass. Porting it needs those three passes identified by hash for this build. VIctory-Neo and expVI run with it in place of the title's ray tracing (VIctory-Neo: 26 to 30 FPS at 1440p, Series X profile, on an RTX 5070 12 GB). Worth it only if `LARP_RT=off` gains enough frame rate on the test machine.
-- **Licences of other GTA VI projects.** PercyStar (an RPF9 explorer and RDNA2 disassembler) uses a source-available non-commercial licence, and americas-recomp is GPL-2.0-only. Neither can be combined with GPL-3.0-or-later code: their format observations can be reimplemented from the facts, but no code, comments or tables may be copied.
+- **Licences of other projects for this game.** PercyStar (an RPF9 explorer and RDNA2 disassembler) uses a source-available non-commercial licence, and americas-recomp is GPL-2.0-only. Neither can be combined with GPL-3.0-or-later code: their format observations can be reimplemented from the facts, but no code, comments or tables may be copied.
 
 ## How to bring in the next one
 

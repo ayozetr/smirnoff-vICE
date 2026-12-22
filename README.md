@@ -4,7 +4,11 @@
 
 smirnoff-vICE is an Xbox Series compatibility layer for Windows x64 and Linux (through Proton), tuned for NVIDIA cards on Linux. It is based on VODKA v0.8.1 and runs the title from a copy you supply. **It ships no game files.** You need your own copy of the game, build 1.0.2.1.
 
-> Status: experimental. Branch builds are kept as GitHub Actions artifacts; there are no releases yet.
+> Status: experimental. The latest version is [1.0.0](https://github.com/ayozetr/smirnoff-vICE/releases/latest).
+
+## Download
+
+Each [release](https://github.com/ayozetr/smirnoff-vICE/releases) carries `svice-win64.zip` for Windows, `svice-linux-x86_64.tar.gz` for Linux and `SHA256SUMS.txt` to check them. Builds of `main` and of working branches are kept as GitHub Actions artifacts for 14 days (see [Building](#building)).
 
 ## What is different from VODKA
 
@@ -82,7 +86,7 @@ export LARP_FRAME_RATE=60
 
 ## Discord Rich Presence
 
-Discord Rich Presence is on by default: turn it off in the launcher's Game tab (**Discord Rich Presence**) or with `LARP_DISCORD=0`. Discord shows *Playing Grand Theft Auto VI* with the session time, what you are doing (on foot, driving a named car, flying, in a cutscene or the menus), the character and the frame rate, and a **Download** button that opens this repository. Three switches below it (or `LARP_DISCORD_HIDE`, a comma list of `activity`, `character` and `fps`) leave parts out; with all three off only the game and the time show. Discord does not show your own buttons to you, only to others. On Linux, `linux/run.sh` passes the presence on to the desktop Discord client (native, Flatpak or Snap) with `linux/discord_presence.py`, since Proton does not connect the game to it. `LARP_DISCORD_CLIENT_ID` uses another Discord application and `LARP_DISCORD_IMAGE` names one of its art assets for the large picture.
+Discord Rich Presence is on by default: turn it off in the launcher's Game tab (**Discord Rich Presence**) or with `LARP_DISCORD=0`. Discord shows the game's name with the session time, what you are doing (on foot, driving a named car, flying, in a cutscene or the menus), the character and the frame rate, and a **Download** button that opens this repository. Three switches below it (or `LARP_DISCORD_HIDE`, a comma list of `activity`, `character` and `fps`) leave parts out; with all three off only the game and the time show. Discord does not show your own buttons to you, only to others. On Linux, `linux/run.sh` passes the presence on to the desktop Discord client (native, Flatpak or Snap) with `linux/discord_presence.py`, since Proton does not connect the game to it. `LARP_DISCORD_CLIENT_ID` uses another Discord application and `LARP_DISCORD_IMAGE` names one of its art assets for the large picture.
 
 ## Building
 
