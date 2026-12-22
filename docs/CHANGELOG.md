@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.0 - Unreleased: VODKA v0.9.0 base
+## 1.1.0 - VODKA v0.9.0 base and later VODKA fixes
 
 smirnoff-vICE now builds on VODKA v0.9.0 instead of v0.8.1. Our own changes stay on top: the NVIDIA on Proton fixes, the 12 GB VRAM switches, frame-rate caps, held title settings, Discord Rich Presence and the GitHub-only updater.
 
