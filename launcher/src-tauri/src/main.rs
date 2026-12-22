@@ -46,12 +46,21 @@ struct Launcher {
     auto_runtime: Arc<(Mutex<usize>, Condvar)>,
     pc_checks: Arc<Mutex<()>>,
     settings_io: Arc<Mutex<bool>>,
+    // Shared by all IPC calls, never serialized into the webview or saved config.
+    recovery: Arc<Mutex<Option<Vec<u8>>>>,
     session: Arc<Mutex<quick_play::Session>>,
     runner: process::Runner,
     benchmark: Arc<benchmark::Control>,
 }
 
 impl Launcher {
+    fn persist_config(&self, config: &Config) -> Result<()> {
+        let mut recovery = self.recovery.lock().unwrap();
+        config.save_checked(&self.base, recovery.as_deref())?;
+        *recovery = None;
+        Ok(())
+    }
+
     fn new(base: PathBuf) -> Self {
         Self {
             base,
@@ -60,6 +69,7 @@ impl Launcher {
             auto_runtime: Arc::default(),
             pc_checks: Arc::default(),
             settings_io: Arc::default(),
+            recovery: Arc::default(),
             session: Arc::default(),
             runner: process::Runner::default(),
             benchmark: Arc::default(),
@@ -160,10 +170,10 @@ fn load_when_available(state: &Launcher, waiting: impl FnOnce()) -> Reply<Bootst
     };
     let config_path = state.base.join("launcher-config.json");
     let first_run = first_run::no_config(&config_path);
-    let (config, notice) = match Config::load(&state.base) {
-        Ok(config) => (config, None),
-        Err(error) => (Config::initial(&state.base), Some(format!("{error:#}"))),
-    };
+    let (config, notice) = reply(Config::load_for_bootstrap(
+        &state.base,
+        &mut state.recovery.lock().unwrap(),
+    ))?;
     Ok(Bootstrap {
         platform: platform::capabilities(&state.base, &config),
         first_run: first_run && notice.is_none(),
@@ -359,7 +369,7 @@ fn save_config(
     config: Config,
 ) -> Reply<()> {
     let _lock = settings_write(&state.settings_io)?;
-    reply(platform::ready(&state.base).and_then(|_| config.save(&state.base)))?;
+    reply(platform::ready(&state.base).and_then(|_| state.persist_config(&config)))?;
     memory.set_enabled(config.remember_window_state);
     window_state::sync_windows_chrome(&app, &config.theme);
     Ok(())
@@ -376,7 +386,8 @@ fn edit_profile(
         return Err("profile-busy".into());
     }
     reply(platform::ready(&state.base))?;
-    profiles::edit(&state.base, config, action).map_err(|error| error.to_string())
+    profiles::edit_with_save(config, action, |config| state.persist_config(config))
+        .map_err(|error| error.to_string())
 }
 
 #[tauri::command]

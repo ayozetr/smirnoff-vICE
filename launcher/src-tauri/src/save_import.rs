@@ -78,6 +78,7 @@ fn modified_seconds(path: &Path) -> Option<u64> {
 #[derive(Debug)]
 struct Story {
     name: String,
+    bytes: u64,
     newest: Option<u64>,
     label: Option<String>,
     version: Option<PathBuf>,
@@ -105,6 +106,7 @@ fn story(slot: &fs::DirEntry) -> Option<Story> {
             }
         }
         let contents = save_layout::legacy_contents(&slot.path()).ok()?;
+        let bytes = contents.blobs.iter().map(|(_, _, size)| size).sum();
         let newest = contents
             .blobs
             .into_iter()
@@ -113,6 +115,7 @@ fn story(slot: &fs::DirEntry) -> Option<Story> {
             .max()?;
         return Some(Story {
             name: legacy,
+            bytes,
             newest,
             label: contents.display,
             version: None,
@@ -122,6 +125,7 @@ fn story(slot: &fs::DirEntry) -> Option<Story> {
     let (path, manifest) = current_version(&slot.path()).ok()??;
     (!manifest.blobs.is_empty() && data_file(&path.join("0"))).then(|| Story {
         name: manifest.name,
+        bytes: manifest.blob_sizes.into_iter().fold(0, u64::saturating_add),
         newest: modified_seconds(&path.join(save_layout::MANIFEST)),
         label: Some(manifest.display),
         version: Some(path),
@@ -167,6 +171,7 @@ pub struct Slot {
 #[derive(Debug, Default)]
 struct Inventory {
     slots: BTreeMap<Slot, SlotStorage>,
+    story_bytes: u64,
     newest: Option<u64>,
     label: Option<String>,
 }
@@ -186,6 +191,7 @@ fn inventory(saves: &Path) -> Inventory {
         for title in entries(&profile.path()).filter(|e| plain_dir(&e.path())) {
             for entry in entries(&title.path()) {
                 let Some(story) = story(&entry) else { continue };
+                result.story_bytes = result.story_bytes.saturating_add(story.bytes);
                 if story.newest > result.newest {
                     result.newest = story.newest;
                     result.label = story.label.filter(|s| !s.trim().is_empty());

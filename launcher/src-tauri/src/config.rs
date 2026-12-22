@@ -504,7 +504,47 @@ impl Config {
     }
 
     pub fn load(base: &Path) -> Result<Self> {
-        match Self::read_saved(base)? {
+        Self::load_saved(base, Self::read_saved(base)?)
+    }
+
+    /// Only offer writable defaults for a missing file or bytes we can back up.
+    /// A valid config locked at startup could otherwise be overwritten on the
+    /// next save, once the lock has gone away.
+    pub(crate) fn load_for_bootstrap(
+        base: &Path,
+        recovery: &mut Option<Vec<u8>>,
+    ) -> Result<(Self, Option<String>)> {
+        let path = base.join("launcher-config.json");
+        let original = read_existing(&path)?;
+        let saved = original
+            .as_deref()
+            .map(Self::parse_saved)
+            .transpose()
+            .with_context(|| format!("Reading {}", path.display()));
+        let saved = match saved {
+            Ok(saved) => {
+                *recovery = None;
+                saved
+            }
+            Err(error) => {
+                // Defaults may replace only the exact file that failed to parse.
+                *recovery = original;
+                return Ok((Self::initial(base), Some(format!("{error:#}"))));
+            }
+        };
+        // Keep the original settings available for path repair on Linux.
+        // A missing file can also mean a pending legacy import.
+        Ok(match Self::load_saved(base, saved.clone()) {
+            Ok(config) => (config, None),
+            Err(error) => (
+                saved.unwrap_or_else(|| Self::initial(base)),
+                Some(format!("{error:#}")),
+            ),
+        })
+    }
+
+    fn load_saved(base: &Path, saved: Option<Self>) -> Result<Self> {
+        match saved {
             Some(mut config) => {
                 #[cfg(target_os = "linux")]
                 crate::platform::Environment::capture().populate(&mut config)?;
@@ -562,6 +602,10 @@ impl Config {
     }
 
     pub fn save(&self, base: &Path) -> Result<()> {
+        self.save_checked(base, None)
+    }
+
+    pub(crate) fn save_checked(&self, base: &Path, recovery: Option<&[u8]>) -> Result<()> {
         self.validate()?;
         #[cfg(target_os = "linux")]
         let saved = &crate::platform::for_storage(self);
@@ -569,7 +613,12 @@ impl Config {
         let saved = self;
         let mut bytes = serde_json::to_vec_pretty(saved)?;
         bytes.push(b'\n');
-        write_config(&base.join("launcher-config.json"), &bytes, backup_unreadable)
+        write_config(
+            &base.join("launcher-config.json"),
+            &bytes,
+            recovery,
+            backup_unreadable,
+        )
     }
 
     pub fn validate(&self) -> Result<()> {
@@ -666,20 +715,41 @@ fn dstorage_supported(amount: Option<u64>) -> bool {
     amount.is_none_or(|amount| amount <= MAX_CACHE_GB)
 }
 
+fn retryable_read(error: &std::io::Error) -> bool {
+    if error.kind() == std::io::ErrorKind::PermissionDenied {
+        return true;
+    }
+    #[cfg(windows)]
+    if let Some(code) = error.raw_os_error() {
+        use windows::Win32::Foundation::{ERROR_LOCK_VIOLATION, ERROR_SHARING_VIOLATION};
+        return code == ERROR_SHARING_VIOLATION.0 as i32 || code == ERROR_LOCK_VIOLATION.0 as i32;
+    }
+    false
+}
+
 fn read_existing(path: &Path) -> Result<Option<Vec<u8>>> {
+    retry_read(path, std::thread::sleep)
+}
+
+fn retry_read(path: &Path, mut sleep: impl FnMut(std::time::Duration)) -> Result<Option<Vec<u8>>> {
     // A scanner can briefly hold the file open, as persist_staged already
     // allows for on replace; give reads the same bounded retry so a save
     // that used to succeed does not start failing on a transient lock.
-    let mut retries = 20;
+    let mut retries = 0;
     loop {
         match fs::read(path) {
             Ok(bytes) => return Ok(Some(bytes)),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            // A broken link or a file that disappeared during retries is not a fresh install.
             Err(error)
-                if error.kind() == std::io::ErrorKind::PermissionDenied && retries > 0 =>
+                if retries == 0
+                    && error.kind() == std::io::ErrorKind::NotFound
+                    && crate::first_run::no_config(path) =>
             {
-                retries -= 1;
-                std::thread::sleep(std::time::Duration::from_millis(25));
+                return Ok(None);
+            }
+            Err(error) if retries < 20 && retryable_read(&error) => {
+                retries += 1;
+                sleep(std::time::Duration::from_millis(25));
             }
             Err(error) => {
                 return Err(error).with_context(|| format!("Opening {}", path.display()));
@@ -691,9 +761,17 @@ fn read_existing(path: &Path) -> Result<Option<Vec<u8>>> {
 fn write_config(
     path: &Path,
     bytes: &[u8],
+    recovery: Option<&[u8]>,
     backup: impl FnOnce(&Path, &[u8]) -> Result<()>,
 ) -> Result<()> {
     let existing = read_existing(path)?;
+    if let Some(expected) = recovery {
+        ensure!(
+            existing.as_deref() == Some(expected),
+            "{} changed since startup. Restart the launcher to load the updated settings.",
+            path.display()
+        );
+    }
     // Parseable settings with invalid values are repaired on load.
     if let Some(original) = &existing && Config::parse_saved(original).is_err() {
         backup(path, original)?;
@@ -1268,6 +1346,35 @@ mod tests {
         );
     }
 
+    #[cfg(windows)]
+    #[test]
+    fn a_brief_sharing_violation_retries_the_original_config_read() {
+        use std::os::windows::fs::OpenOptionsExt;
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("launcher-config.json");
+        let original = br#"{"language":"de"}"#;
+        fs::write(&path, original).unwrap();
+        let lock = || {
+            fs::File::options()
+                .read(true)
+                .share_mode(0)
+                .open(&path)
+                .unwrap()
+        };
+        let mut held = Some(lock());
+        let bytes = retry_read(&path, |_| drop(held.take().unwrap())).unwrap();
+        assert!(held.is_none());
+        assert_eq!(bytes.as_deref(), Some(original.as_slice()));
+
+        let mut held = Some(lock());
+        let missing = retry_read(&path, |_| {
+            drop(held.take().unwrap());
+            fs::remove_file(&path).unwrap();
+        });
+        assert!(missing.is_err());
+    }
+
     #[test]
     fn save_preserves_an_unparseable_config_before_overwriting_it() {
         let dir = tempfile::tempdir().unwrap();
@@ -1336,7 +1443,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("launcher-config.json");
         fs::write(&path, b"{").unwrap();
-        let error = write_config(&path, b"{}", |_, bytes| {
+        let error = write_config(&path, b"{}", None, |_, bytes| {
             // A regular file cannot serve as the backup directory.
             backup_unreadable(&path.join("launcher-config.json"), bytes)
         })
@@ -1351,7 +1458,7 @@ mod tests {
         let path = dir.path().join("launcher-config.json");
         fs::write(&path, b"{").unwrap();
         let edited = br#"{"language":"de"}"#;
-        let error = write_config(&path, b"{}", |path, bytes| {
+        let error = write_config(&path, b"{}", None, |path, bytes| {
             backup_unreadable(path, bytes)?;
             fs::write(path, edited)?;
             Ok(())

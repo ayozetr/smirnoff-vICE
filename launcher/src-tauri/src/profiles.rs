@@ -301,7 +301,16 @@ fn available_name<'a>(config: &Config, name: &'a str) -> Result<&'a str> {
     Ok(name)
 }
 
-pub(crate) fn edit(base: &Path, mut config: Config, action: Action) -> Result<(Config, Values)> {
+#[cfg(test)]
+pub(crate) fn edit(base: &Path, config: Config, action: Action) -> Result<(Config, Values)> {
+    edit_with_save(config, action, |config| config.save(base))
+}
+
+pub(crate) fn edit_with_save(
+    mut config: Config,
+    action: Action,
+    save: impl FnOnce(&Config) -> Result<()>,
+) -> Result<(Config, Values)> {
     let path = if config.paths.data_dir.as_os_str().is_empty() {
         None
     } else {
@@ -436,7 +445,7 @@ pub(crate) fn edit(base: &Path, mut config: Config, action: Action) -> Result<(C
                 bail!("profile-data")
             };
             settings::atomic_write(path, after.as_bytes())?;
-            if let Err(error) = config.save(base) {
+            if let Err(error) = save(&config) {
                 let restore = match &original {
                     Some(text) => settings::atomic_write(path, text.as_bytes()),
                     None => fs::remove_file(path).map_err(Into::into),
@@ -448,7 +457,7 @@ pub(crate) fn edit(base: &Path, mut config: Config, action: Action) -> Result<(C
         }
         values = settings::parse(&after);
     }
-    config.save(base)?;
+    save(&config)?;
     Ok((config, values))
 }
 

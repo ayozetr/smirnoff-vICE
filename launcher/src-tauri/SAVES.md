@@ -13,9 +13,23 @@ records the directory ID, reason and number of readable story slots. Older
 The launcher can restore both layouts.
 
 After a successful backup, the launcher keeps the ten newest managed backups
-and all backups less than 24 hours old. The count may therefore exceed ten.
-Cleanup skips older-format backups and directories with missing or invalid
-records. Browsing the list never triggers cleanup.
+that pass its checks and all backups less than 24 hours old. It also keeps
+the newest passing backup with story progress, even after ten empty backups.
+Backups dated in the future remain available but do not count toward either
+protection until the clock catches up.
+
+When a backup could expire, cleanup checks that files open, containers pass
+the restore checks and the story slot count matches the record. A failed
+check leaves that backup in place and out of the count. Older formats and
+directories with missing or invalid records are also left alone. Repeated
+failed checks can leave more than ten backups on disk indefinitely.
+Browsing the list never triggers cleanup.
+
+New records also store the total byte count of the readable story blobs.
+Cleanup skips a copy if that total changed, even when the slot count still
+matches. Manual recovery remains available. Older records lack this extra
+check. Empty blobs can be valid. This check cannot detect damage already
+present at backup time or changes that leave the total unchanged.
 
 Manual backups and launcher updates copy into a temporary directory on the
 save volume. Updates take a snapshot after package verification, before

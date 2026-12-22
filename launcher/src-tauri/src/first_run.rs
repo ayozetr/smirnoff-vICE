@@ -114,6 +114,128 @@ mod tests {
         }
     }
 
+    #[cfg(windows)]
+    #[test]
+    fn a_locked_config_cannot_be_replaced_by_bootstrap_defaults() {
+        use std::os::windows::fs::OpenOptionsExt;
+
+        let temp = tempfile::tempdir().unwrap();
+        let base = temp.path();
+        let state = Launcher::new(base.to_owned());
+        let path = base.join("launcher-config.json");
+        let mut saved = Config::default();
+        saved.paths.game_dir = base.join("custom-game");
+        saved.profiles.insert("Laptop".into(), Default::default());
+        saved.save(base).unwrap();
+        let original = fs::read(&path).unwrap();
+
+        let lock = File::options()
+            .read(true)
+            .share_mode(0)
+            .open(&path)
+            .unwrap();
+        let startup = load_bootstrap(&state);
+        drop(lock);
+        assert_eq!(fs::read(&path).unwrap(), original);
+
+        // A theme change writes the entire config. Never hand it defaults
+        // just because another program held the file during bootstrap.
+        let error = startup.err().expect("expected a read error");
+        assert!(error.contains("launcher-config.json"));
+        let mut boot = load_bootstrap(&state).unwrap();
+        boot.config.theme.preset = "ocean".into();
+        boot.config.save(base).unwrap();
+        let after = Config::read_saved(base).unwrap().unwrap();
+        assert_eq!(after.profiles, saved.profiles);
+        assert_eq!(after.paths.game_dir, saved.paths.game_dir);
+        assert_eq!(after.theme.preset, "ocean");
+        assert!(!boot.first_run && boot.notice.is_none());
+    }
+
+    #[test]
+    fn recovery_defaults_cannot_replace_settings_repaired_after_bootstrap() {
+        let temp = tempfile::tempdir().unwrap();
+        let base = temp.path();
+        let path = base.join("launcher-config.json");
+        let state = Launcher::new(base.to_owned());
+        fs::write(&path, b"{").unwrap();
+        let mut boot = load_bootstrap(&state).unwrap();
+        assert!(boot.notice.is_some());
+
+        let mut repaired = Config::default();
+        repaired.profiles.insert("Laptop".into(), Default::default());
+        let original = serde_json::to_vec(&repaired).unwrap();
+        fs::write(&path, &original).unwrap();
+        boot.config.theme.preset = "ocean".into();
+        for _ in 0..2 {
+            assert!(state.persist_config(&boot.config).is_err());
+            assert_eq!(fs::read(&path).unwrap(), original);
+        }
+        let result = crate::profiles::edit_with_save(
+            boot.config,
+            crate::profiles::Action::Create("Copy".into()),
+            |config| state.persist_config(config),
+        );
+        assert!(result.unwrap_err().to_string().contains("changed since startup"));
+        assert_eq!(fs::read(&path).unwrap(), original);
+        let reloaded = load_bootstrap(&state).unwrap();
+        assert_eq!(reloaded.config.profiles, repaired.profiles);
+        state.persist_config(&reloaded.config).unwrap();
+    }
+
+    #[test]
+    fn recovery_requires_the_original_bytes_until_the_first_successful_save() {
+        let temp = tempfile::tempdir().unwrap();
+        let base = temp.path();
+        let path = base.join("launcher-config.json");
+        let state = Launcher::new(base.to_owned());
+        fs::write(&path, b"{").unwrap();
+        let mut boot = load_bootstrap(&state).unwrap();
+        fs::write(&path, b"[").unwrap();
+        assert!(state.persist_config(&boot.config).is_err());
+        assert_eq!(fs::read(&path).unwrap(), b"[");
+        fs::remove_file(&path).unwrap();
+        assert!(state.persist_config(&boot.config).is_err());
+        assert!(!path.exists());
+
+        fs::write(&path, b"{").unwrap();
+        state.persist_config(&boot.config).unwrap();
+        assert_eq!(fs::read(base.join("launcher-config.json.bak")).unwrap(), b"{");
+        boot.config.language = "de".into();
+        state.persist_config(&boot.config).unwrap();
+        assert_eq!(Config::read_saved(base).unwrap().unwrap().language, "de");
+        assert!(!base.join("launcher-config.json.bak.1").exists());
+    }
+
+    #[test]
+    fn a_config_read_error_is_not_a_parse_error() {
+        let temp = tempfile::tempdir().unwrap();
+        let state = Launcher::new(temp.path().to_owned());
+        let path = temp.path().join("launcher-config.json");
+        fs::create_dir(&path).unwrap();
+        let error = load_bootstrap(&state).err().expect("expected a read error");
+        assert!(error.contains("launcher-config.json"));
+        assert!(path.is_dir());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_path_repair_notice_keeps_the_saved_profiles() {
+        let temp = tempfile::tempdir().unwrap();
+        let base = temp.path();
+        let state = Launcher::new(base.to_owned());
+        let mut saved = Config::default();
+        saved.paths.data_dir = "relative".into();
+        saved.profiles.insert("Laptop".into(), Default::default());
+        saved.save(base).unwrap();
+
+        let boot = load_bootstrap(&state).unwrap();
+        assert!(!boot.first_run && boot.notice.is_some());
+        assert_eq!(boot.config.profiles, saved.profiles);
+        assert_eq!(boot.config.paths.data_dir, saved.paths.data_dir);
+        assert_eq!(Config::read_saved(base).unwrap().unwrap(), saved);
+    }
+
     #[test]
     fn only_a_missing_configuration_is_first_run() {
         let temp = tempfile::tempdir().unwrap();
