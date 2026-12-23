@@ -371,6 +371,9 @@ mod tests {
 
     #[test]
     fn rrraw_record_chain_refuses_each_late_plan_before_recording() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         use super::super::{
             energy::{
                 Constants,
@@ -546,6 +549,9 @@ mod tests {
 
     #[test]
     fn rrraw_record_chain_layers_water_then_glass_and_keeps_other_pixels() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         let texel = |guides: &[Vec<u16>; 3], pixel: usize| {
             [
                 guides[0][pixel * 4..][..4].to_vec(),

@@ -209,6 +209,9 @@ mod tests {
 
     #[test]
     fn rrraw_layers_own_sample_masks_bounds_and_second_output() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         let alloc = [5, 1];
         let extent = [4, 1];
         let sentinel = 0xdeadbeef;
@@ -303,6 +306,9 @@ mod tests {
 
     #[test]
     fn rrraw_layers_tint_red_at_the_requested_scale() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         let size = [1, 1];
         let mut f = Fixture::new();
         let pass = f.pass(ROOT, PACKING, SOURCE);

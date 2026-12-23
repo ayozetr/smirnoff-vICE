@@ -822,6 +822,9 @@ pub(super) mod tests {
 
     #[test]
     fn rrraw_finish_reports_serial_when_the_list_drops_after_signal_hooks() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         let host = crate::host::host().unwrap();
         let ring = mismatch_ring().unwrap();
         let before = gpu_stamp_mismatches();
@@ -837,6 +840,9 @@ pub(super) mod tests {
 
     #[test]
     fn rrraw_every_completed_readback_is_reported_once_with_its_serial_and_verdict() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         let f = Fixture::new();
         let ring = MismatchRing::new(&f.device).unwrap();
         for (serial, value) in [(71, 7), (72, 7), (73, 8)] {
@@ -878,6 +884,9 @@ pub(super) mod tests {
 
     #[test]
     fn rrraw_readback_errors_keep_the_serial() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         let f = Fixture::new();
         let ring = MismatchRing::new(&f.device).unwrap();
         for serial in [71, 72] {
@@ -898,6 +907,9 @@ pub(super) mod tests {
 
     #[test]
     fn rrraw_present_prunes_routes_past_eight_frames() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         use crate::rrraw::energy::tests::{READ, bytes_u32};
         let host = crate::host::host().unwrap();
         let mut f = Fixture::on_device(host.device.clone());
@@ -945,6 +957,9 @@ pub(super) mod tests {
 
     #[test]
     fn rrraw_drawn_routes_use_viewport_and_choose_the_latest_compatible_note() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         use crate::rrraw::energy::tests::{READ, bytes_u32};
         let mut f = Fixture::new();
         let view = View::from_drawn_viewport(71, 3, [1279.6, 720.0]).unwrap();
@@ -1054,6 +1069,9 @@ pub(super) mod tests {
 
     #[test]
     fn rrraw_hit_route_matches_depth_size_frame_and_jitter_and_counts_stale_stamp() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         let f = Fixture::new();
         let clock = buffer(&f.device).unwrap();
         let view = View {

@@ -415,6 +415,9 @@ mod tests {
 
     #[test]
     fn rrraw_camera_motion_reprojects_reflector_and_keeps_rough_primary_motion() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         let mut f = Fixture::new();
         let pass = f.pass(ROOT, "", SOURCE);
         let size = [3, 1];

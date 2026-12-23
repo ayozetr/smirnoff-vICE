@@ -202,6 +202,9 @@ mod tests {
 
     #[test]
     fn rrraw_water_guide_keeps_occluded_pixels_and_decodes_x_from_the_low_12_bits_like_the_gbuffer_and_glass() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         let mut f = Fixture::new();
         let pass = f.pass(ROOT, SURFACE, SOURCE);
         let no_occlusion = SOURCE.replace(" || water_depth < depth_in[id.xy] * 0.999", "");
@@ -431,6 +434,9 @@ mod tests {
 
     #[test]
     fn rrraw_water_roughness_masks_six_bits_and_adds_the_card_bias_at_0x264() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         let texels = [
             [0xff, 0xf7, 0xbf, 0x60],
             [0xff, 0xf7, 0xbf, 0xc0],

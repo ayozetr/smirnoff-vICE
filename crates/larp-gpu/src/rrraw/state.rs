@@ -3825,6 +3825,9 @@ pub(crate) mod tests {
 
     #[test]
     fn own_layer_outputs_record_water_and_alpha_successes() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         use super::super::{Binding, Bound, LAYER_OUTPUTS, Layered, boot_layer, energy, layer_outputs, layers, output_view};
         use crate::descriptor::View;
         use crate::resource::HostTexture;

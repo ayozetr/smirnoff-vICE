@@ -1828,6 +1828,9 @@ pub(super) mod tests {
 
     #[test]
     fn rrraw_energy_two_stage_numerics_and_unit_factor_control() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         let mut f = Fixture::new();
         let pass = f.pass(ROOT, PACKING, SOURCE);
         let powers = [0, 0, 3, 0, 1, 2, 0, 3, 0];
@@ -1883,6 +1886,9 @@ pub(super) mod tests {
 
     #[test]
     fn rrraw_energy_blends_toward_unit_factor() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         let host = crate::host::host().unwrap();
         let list = host.new_list().unwrap();
         let mut f = Fixture::on_device(host.device.clone());
@@ -1945,6 +1951,9 @@ pub(super) mod tests {
 
     #[test]
     fn rrraw_energy_tints_red_at_the_requested_scale() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         let mut f = Fixture::new();
         let pass = f.pass(ROOT, PACKING, SOURCE);
         let legacy_source = SOURCE.replace("rgb.r * tint_scale(flags)", "rgb.r * 1.3");
@@ -1990,6 +1999,9 @@ pub(super) mod tests {
 
     #[test]
     fn rrraw_energy_store_coverage_and_early_return_control() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         let mut f = Fixture::new();
         let pass = f.pass(ROOT, PACKING, SOURCE);
         let original_early_return = SOURCE.replacen(
@@ -2033,6 +2045,9 @@ pub(super) mod tests {
 
     #[test]
     fn rrraw_rgb9e5_title_words_round_trip_and_carry_control() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         const SHADER: &str = r#"
 Texture2D<float4> colors : register(t0);
 RWTexture2D<uint> packed : register(u0);
@@ -2115,6 +2130,9 @@ void main(uint3 id : SV_DispatchThreadID) {
 
     #[test]
     fn rrraw_energy_word_counts_both_nan_signs_and_rejects_non_uint_host_view() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         let mut f = Fixture::new();
         let helpers = format!("#define RR_COUNT_WORDS 1\n{PACKING}");
         let pass = f.pass(COUNTS_ROOT, &helpers, SOURCE);
@@ -2186,6 +2204,9 @@ void main(uint3 id : SV_DispatchThreadID) {
 
     #[test]
     fn rrraw_energy_half_grid_uses_active_extent_and_derived_rate() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         let mut f = Fixture::new();
         let pass = f.pass(ROOT, PACKING, SOURCE);
         let textures = EnergyTextures::make(&mut f, &[0; 5], &[0x80000000; 5], &[0.5; 5]);
@@ -2236,6 +2257,9 @@ void main(uint3 id : SV_DispatchThreadID) {
 
     #[test]
     fn rrraw_opaque_material_uses_title_low_x() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         let mut f = Fixture::new();
         let helpers = SOURCE.split("[RootSignature(RS)]").next().unwrap();
         let source = r#"
@@ -2289,6 +2313,9 @@ void main(uint3 id : SV_DispatchThreadID) {
 
     #[test]
     fn rrraw_dispatch_preflight_refuses_aliases_and_releases_unrecorded_reservations() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         let mut f = Fixture::new();
         let pass = f.pass(ROOT, PACKING, SOURCE);
         let tex = f.texture(

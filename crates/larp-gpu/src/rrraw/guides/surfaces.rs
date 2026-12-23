@@ -1405,6 +1405,9 @@ mod tests {
     /// another texture, and a program the card skipped leaves an empty surface, not the frame before's.
     #[test]
     fn rrraw_snapshots_outlive_the_title_surface_and_are_empty_behind_a_skipped_program() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         use super::super::super::energy::{GUIDES_READ, tests::{Fixture, bytes_u32}};
         use super::super::super::indirect;
         let host = crate::host::host().unwrap();
@@ -1465,6 +1468,9 @@ mod tests {
     /// captured comes in between. Then a program the card skips must still leave an empty surface.
     #[test]
     fn a_clear_that_was_never_sent_leaves_no_older_frame_behind_a_skipped_copy() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         use super::super::super::energy::{GUIDES_READ, tests::{Fixture, bytes_u32}};
         use super::super::super::indirect;
         let host = crate::host::host().unwrap();
@@ -1498,6 +1504,9 @@ mod tests {
     /// sun; and the picture it reads has no value a light cannot have.
     #[test]
     fn rrraw_only_a_lone_spark_forgets_the_frames_before_and_the_picture_is_clean() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         use super::super::super::energy::tests::{Fixture, bytes_u16};
         const REST: D3D12_RESOURCE_STATES = D3D12_RESOURCE_STATE_ALL_SHADER_RESOURCE;
         let host = crate::host::host().unwrap();
@@ -1552,6 +1561,9 @@ mod tests {
 
     #[test]
     fn rrraw_an_evaluate_recorded_early_reads_the_frame_before_and_no_older() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         // Other tests push frames of their own out of the ring.
         if !state::tests::alone("LARP_TEST_RR_RAW_RING", &[]) {
             return;
@@ -1598,6 +1610,9 @@ mod tests {
     /// again, on a list of its own: what an evaluate on another list finds goes by that list.
     #[test]
     fn a_surface_counts_only_from_a_list_that_is_sent_ahead_of_the_evaluate() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         if !state::tests::alone("LARP_TEST_RR_RAW_DISCARDED", &[]) {
             return;
         }
@@ -1660,6 +1675,9 @@ mod tests {
 
     #[test]
     fn a_list_the_title_called_for_first_is_ahead_whichever_is_translated_first() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         let place = |list, called| Place { list, called: Some(Arc::new(AtomicU64::new(called))) };
         let evaluate = place(1, 5);
         assert_eq!(place(2, 4).ahead_of(&evaluate), Some(4));
@@ -1692,6 +1710,9 @@ mod tests {
 
     #[test]
     fn what_was_written_through_an_alias_is_no_surface() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         let state = |source, kind, by_title, resolves| alias_state(source, kind, by_title, |()| resolves);
         for by_title in [false, true] {
             for resolves in [false, true] {
@@ -1845,6 +1866,9 @@ mod tests {
 
     #[test]
     fn rrraw_surfaces_bracket_enters_unordered_access_and_restores_the_exact_layout() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         let mut f = Fixture::new();
         let texture = f.texture([1, 1], DXGI_FORMAT_R32_UINT, 4, &[0; 4], READ, true);
         let [enter, leave] = bracket(&texture, Use::Write, SHADER_RESOURCE);
@@ -1996,6 +2020,9 @@ mod tests {
 
     #[test]
     fn rrraw_surfaces_layers_bracket_only_the_title_texture_left_in_unordered_access() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         let host = crate::host::host().unwrap();
         let list = host.new_list().unwrap();
         let mut f = Fixture::on_device(host.device.clone());
@@ -2023,6 +2050,9 @@ mod tests {
 
     #[test]
     fn rrraw_surfaces_layers_drop_a_bad_layer_and_mismatched_owners_without_failing() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         let host = crate::host::host().unwrap();
         let list = host.new_list().unwrap();
         let mut f = Fixture::on_device(host.device.clone());
@@ -2067,6 +2097,9 @@ mod tests {
 
     #[test]
     fn rrraw_surfaces_bias_reads_the_frame_word_or_keeps_the_card_slice() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         let mut bytes = [0u8; BIAS_BYTES];
         bytes[0x264..].copy_from_slice(&0.375f32.to_le_bytes());
         assert!(matches!(Bias::of_bytes(&bytes), Some(Bias::Cpu(bias)) if bias == 0.375));

@@ -396,6 +396,9 @@ mod tests {
 
     #[test]
     fn rrraw_distance_fill_rejects_bad_normals_and_maps_sky() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         let mut f = Fixture::new();
         let pass = f.pass(ROOT, "", SOURCE);
         let no_normal_gate = SOURCE.replace("dot(n, sm_n[at.y * 12u + at.x]) > 0.95", "true");
@@ -441,6 +444,9 @@ mod tests {
 
     #[test]
     fn rrraw_distance_gpu_stamp_rejects_stale_frame_and_wrong_jitter() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         let mut f = Fixture::new();
         let pass = f.pass(ROOT, "", SOURCE);
         let drop_sky_source = SOURCE.replace(
@@ -477,6 +483,9 @@ mod tests {
 
     #[test]
     fn rrraw_distance_future_draw_cannot_impersonate_the_current_clock() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         let mut f = Fixture::new();
         let pass = f.pass(ROOT, "", SOURCE);
         let omit_producer_check = SOURCE.replace(" && tile_stamp.Load(16) == frame", "");
@@ -513,6 +522,9 @@ mod tests {
 
     #[test]
     fn rrraw_distance_can_record_before_the_boot_producer() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         use crate::rrraw::hit::{Stamp, boot_stamp, mark_boot_on};
         let mut f = Fixture::new();
         let pass = f.pass(ROOT, "", SOURCE);
@@ -548,6 +560,9 @@ mod tests {
 
     #[test]
     fn rrraw_distance_accepts_interleaved_notes_for_both_consuming_frames() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         let mut f = Fixture::new();
         let pass = f.pass(ROOT, "", SOURCE);
         let render = [1, 1];
@@ -632,6 +647,9 @@ mod tests {
 
     #[test]
     fn rrraw_distance_gpu_readback_is_fenced_and_tags_the_token() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         let mut f = Fixture::new();
         let pass = f.pass(ROOT, "", SOURCE);
         let silent_source = SOURCE.replace(

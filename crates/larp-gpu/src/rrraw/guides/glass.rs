@@ -223,6 +223,9 @@ mod tests {
 
     #[test]
     fn rrraw_glass_writes_front_reflector_depth_and_rejects_geometry_behind_scene() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         let mut f = Fixture::new();
         let pass = f.pass(ROOT, SURFACE, SOURCE);
         let no_occlusion = SOURCE.replace(" || glass_depth < scene_depth * 0.999", "");
@@ -423,6 +426,9 @@ mod tests {
 
     #[test]
     fn rrraw_glass_attenuates_room_albedo_at_two_roughnesses() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         let panes = [
             [0x077ff7ff, 0.8f32.to_bits()],
             [0x1a7ff7ff, 0.8f32.to_bits()],
@@ -437,11 +443,17 @@ mod tests {
 
     #[test]
     fn rrraw_glass_preserves_room_albedo_without_a_pane() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         assert_eq!(read_panes(&[[0, 0]]).0, ROOM);
     }
 
     #[test]
     fn rrraw_glass_roughness_reads_five_bits_above_the_low_x_normal() {
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         let pane = |high: u32| [high << 24 | 0x7f_fbff, 0.8f32.to_bits()];
         let panes = [pane(0xff), pane(0xe0), pane(0x0f), [0, 0]];
         let (_, normals, reflector) = read_panes(&panes);
