@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.2.0 - VODKA v0.9.1 base
+
+smirnoff-vICE now builds on VODKA v0.9.1. Our own changes stay on top, as in 1.1.0.
+
+**Upgrade from 1.1.0.** Keep the shader cache: v0.9.1 changes no verified shader translation on NVIDIA. Six replacement shaders change and rebuild in seconds. Replace `svice.exe` and `shader-replace/` together.
+
+### From VODKA v0.9.1
+- Faster texture streaming while driving: realtime queues drain in order and urgent reads are served first (`LARP_DSTORAGE_BARRIER_PRIO=0` and `LARP_DSTORAGE_SHIELD=0` turn this off).
+- Low-RAM protection returns unused streaming buffers and pauses budget growth when the PC runs short of memory.
+- Raw reflections for DLSS Ray Reconstruction, off by default, and better Ray Reconstruction guides on water and wet roads.
+- Fixes for rings on concrete roads under headlights and dark 8x8 tiles in local shadows.
+- The saved object draw distance applies again after the world loads.
+- Upgraded PS5 Pro preset, Radeon shader fixes and an optional Series X ultrawide interface plane (`LARP_UW_MAP=plane`).
+- Saves can be found in other installations and used in place; save backups are never deleted. This replaces the backup cleanup brought in for 1.1.0 (VODKA #5289).
+- Optional steadier sound, a remembered performance overlay mode (Off, Simple or Full) and configurable settings menu and first-person keys.
+- Two script faults in story missions no longer end the game (`LARP_SCRIPT_GUARD=0` turns the recovery off), and crash reports tell the original fault from the crash reporter.
+
+### Kept from smirnoff-vICE on the new base
+- The updater still uses only this project's GitHub releases; VODKA's new release host is not added to it.
+- The Benchmark downloads VIrage from VODKA's release host at git.vodka.build, because VODKA's GitHub repository is gone. The SHA-256 check is unchanged.
+- The card memory switches for 12 GB cards, frame-rate caps, held title settings, Discord Rich Presence and the other changes listed under 1.1.0 are unchanged.
+
 ## 1.1.0 - VODKA v0.9.0 base and later VODKA fixes
 
 smirnoff-vICE now builds on VODKA v0.9.0 instead of v0.8.1. Our own changes stay on top: the NVIDIA on Proton fixes, the 12 GB VRAM switches, frame-rate caps, held title settings, Discord Rich Presence and the GitHub-only updater.

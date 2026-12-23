@@ -64,7 +64,7 @@ pub(crate) fn host_facts(
         "installCompiler",
         "releases",
     ];
-    f.required_checks = vec!["gamefiles", "shaders", "setup"];
+    f.required_checks = vec!["gamefiles", "shaders", "shader-folder", "setup"];
     f.runner_choices = vec!["proton", "wine"];
     f.wayland_available = wayland_available();
     f.default_pins = Options::default().pins;

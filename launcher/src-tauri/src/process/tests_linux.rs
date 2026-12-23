@@ -428,7 +428,8 @@ fn linux_recovers_truncated_guest_codes_and_proton_file_logs_without_claiming_st
     assert!(!forwarded.is_empty());
     let (msg, startup, crash) =
         diagnose_exit(Kind::Play, &watchdog, dir.path(), &data, Some(0x10de));
-    assert!(msg.contains("30-Second Hang Watchdog"), "{msg}");
+    // v0.9.1 shows the watchdog card's own message.
+    assert!(msg.contains("timed out waiting for a frame"), "{msg}");
     assert!(startup.is_none());
     assert_eq!(crash.unwrap().id, "watchdog");
 

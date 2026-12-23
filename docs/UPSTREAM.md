@@ -1,6 +1,6 @@
 # Upstream work in smirnoff-vICE
 
-smirnoff-vICE started from VODKA v0.8.1 (commit `da4549a`), itself a fork of larp, and moved to VODKA v0.9.0 (tag `v0.9.0`) for 1.1.0. Most pull requests in the table below are part of v0.9.0 now; where v0.9.0 has a later form of a change, that form is the one kept. Fixes from VODKA's open pull requests and from other GPL-3.0 forks are brought in one topic at a time, each with credit in its commit, in [CHANGELOG.md](CHANGELOG.md) and in the README.
+smirnoff-vICE started from VODKA v0.8.1 (commit `da4549a`), itself a fork of larp, moved to VODKA v0.9.0 (tag `v0.9.0`) for 1.1.0 and to VODKA v0.9.1 (tag `v0.9.1`) for 1.2.0. VODKA's GitHub repository is gone; its code and releases are at https://git.vodka.build/skuza/vodka, which does not carry the older pull requests. Most pull requests in the table below are part of v0.9.0 now; where v0.9.0 has a later form of a change, that form is the one kept. Fixes from VODKA's open pull requests and from other GPL-3.0 forks are brought in one topic at a time, each with credit in its commit, in [CHANGELOG.md](CHANGELOG.md) and in the README.
 
 ## Brought in
 
@@ -47,7 +47,7 @@ smirnoff-vICE started from VODKA v0.8.1 (commit `da4549a`), itself a fork of lar
 | VODKA #4953, #4992 | Spencer0187, Ibn-batutta | A configured frame-rate cap other than 60 holds when the title asks for 60 Hz, and 25 holds when it asks for 30 Hz |
 | VODKA #4914 | SenfsSaat | The D3D12 debug layer, GPU-based validation and DRED switches keep the warm manifest |
 | VODKA #5313, #5365, #5377, #5308, #5337 | o-raskin, Ibn-batutta | Card memory DXGI leaves out (native NVIDIA only), upload waiters woken when space returns, texture space rechecked after an arena failure, stale ray tracing returns rejected after a pool drain, cap evictions counted once |
-| VODKA #5297, #5293, #5289 | rdj415 | The last good save survives a truncated manifest; a startup read error no longer wipes launcher profiles; cleanup keeps the last usable story backup |
+| VODKA #5297, #5293, #5289 | rdj415 | The last good save survives a truncated manifest; a startup read error no longer wipes launcher profiles; cleanup keeps the last usable story backup (replaced in v0.9.1, which never deletes save backups) |
 | VODKA #5307 | harkis123 | Seven v0.9.0 tests that failed on GitHub's runners |
 | larp-gtx-edition `1d37057`, `532e234` | Ozan Balci | `LARP_TIGHT_RESERVE` and `LARP_KEPT_TRIM_LARGEST` |
 | VIne-xmem `b8d4653` | Tim van Oudheusden | Fallback when Wine lacks `GetAddrInfoExA` |
@@ -90,7 +90,7 @@ smirnoff-vICE started from VODKA v0.8.1 (commit `da4549a`), itself a fork of lar
 
 ## How to bring in the next one
 
-1. Fetch the pull request's diff (`gh pr diff N -R skuza-oss/vodka`) and try `git apply --check` on `linux-prs`.
+1. Fetch the pull request's diff (the pull request's `.diff` from git.vodka.build) and try `git apply --check` on `linux-prs`.
 2. On a conflict, fetch the pull request's head into a temporary ref and apply with `git apply -3`; delete the ref afterwards and never push it.
 3. State the shader cache impact: any change under `crates/larp-shader` changes the translator digest and rebuilds every cache once. Keep the hash salts in `shader_cache.rs` as they are. It also leaves the embedded translation manifest (`crates/larp-shader/translation/`) stale: branch builds only warn about it (`-AllowStaleManifest`), but a release must regenerate it from the game's shaders with `svice.exe shader-manifest` first. The VODKA v0.8.1 manifest is stale since #4573 and #4534.
 4. One commit per topic, with the author and the pull request number. Add it to the table above and to the changelog.

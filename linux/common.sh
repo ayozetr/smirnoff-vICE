@@ -126,17 +126,23 @@ proton_translator_state() {
     printf 'unknown\n'
 }
 
+# Prints "major minor patch". Only a trailing .N identifies a patch; other
+# suffixes stay tied at patch 0.
 ge_proton_version() {
     local cand=$1 ver
     if [[ -r $cand/version ]]; then
         ver=$(<"$cand/version")
+        if [[ $ver =~ GE-Proton([0-9]+)-([0-9]+)[.]([0-9]+)[[:space:]]*$ ]]; then
+            printf '%s %s %s\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}"
+            return 0
+        fi
         if [[ $ver =~ GE-Proton([0-9]+)-([0-9]+) ]]; then
-            printf '%s %s\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
+            printf '%s %s 0\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
             return 0
         fi
     fi
-    if [[ ${cand##*/} =~ ^GE-Proton([0-9]+)-([0-9]+)($|[-.]) ]]; then
-        printf '%s %s\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
+    if [[ ${cand##*/} =~ ^GE-Proton([0-9]+)-([0-9]+)($|[.]([0-9]+)$|[-.]) ]]; then
+        printf '%s %s %s\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[4]:-0}"
         return 0
     fi
     return 1
@@ -159,8 +165,9 @@ cachyos_proton_date() {
 }
 
 find_proton() {
-    local root vdf lib candidate state major minor cachy_date gpu
-    local best_major=-1 best_minor=-1 old_ge_major=-1 old_ge_minor=-1
+    local root vdf lib candidate state major minor patch cachy_date gpu
+    local best_major=-1 best_minor=-1 best_patch=0
+    local old_ge_major=-1 old_ge_minor=-1 old_ge_patch=0
     local best_cachy=-1 old_cachy=-1
     local best='' old_ge='' experimental='' old_experimental=''
     local fixed_cachy='' fallback_cachy='' unversioned=''
@@ -206,19 +213,26 @@ find_proton() {
         for candidate in "$root"/compatibilitytools.d/*; do
             [[ -f $candidate/proton && -x $candidate/proton ]] || continue
             state=$(proton_translator_state "$candidate")
-            if read -r major minor < <(ge_proton_version "$candidate"); then
+            if read -r major minor patch < <(ge_proton_version "$candidate"); then
                 major=$((10#$major))
                 minor=$((10#$minor))
+                patch=$((10#$patch))
                 if [[ $state != old ]] && ((major > 11 || (major == 11 && minor >= 16))); then
-                    if ((major > best_major || (major == best_major && minor > best_minor))); then
+                    if ((major > best_major ||
+                         (major == best_major && minor > best_minor) ||
+                         (major == best_major && minor == best_minor && patch > best_patch))); then
                         best=$candidate
                         best_major=$major
                         best_minor=$minor
+                        best_patch=$patch
                     fi
-                elif ((major > old_ge_major || (major == old_ge_major && minor > old_ge_minor))); then
+                elif ((major > old_ge_major ||
+                       (major == old_ge_major && minor > old_ge_minor) ||
+                       (major == old_ge_major && minor == old_ge_minor && patch > old_ge_patch))); then
                     old_ge=$candidate
                     old_ge_major=$major
                     old_ge_minor=$minor
+                    old_ge_patch=$patch
                 fi
             elif [[ ${candidate##*/} == GE-Proton* ]]; then
                 if [[ -z $unversioned ]]; then

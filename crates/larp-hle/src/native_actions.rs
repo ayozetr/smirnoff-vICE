@@ -790,19 +790,25 @@ unsafe extern "C" fn input_update(_regs: *mut Regs) {
                 );
             }
             let patch_native = cfg.enabled && subscribed;
-            if changed {
+            if !world {
+                st.logged_layouts = [None; 3];
+            }
+            if changed && layout_seat.is_none() {
                 LAYOUT.store(0, Ordering::Release);
             }
             if (due_scan || changed) && (layout_seat.is_some() || patch_native) {
                 if let Some((count, cptr)) = controls_header(base as u64) {
                     let candidates = collect_target_mappings(base as u64, count, cptr, &st);
-                    if let Some(seat) = layout_seat {
-                        let slot = match seat {
-                            Seat::Driver => 1,
-                            Seat::BoatDriver => 2,
-                            _ => 0,
+                    if let Some(seat) = layout_seat
+                        && let Some(slot) = layout_slot(seat)
+                    {
+                        // Only the foot scan resolves from `prev`; vehicle scans
+                        // stay plain, so don't hand them a remembered layout.
+                        let prev = if seat == Seat::None {
+                            st.logged_layouts[slot].unwrap_or_default()
+                        } else {
+                            PadLayout::default()
                         };
-                        let prev = st.logged_layouts[slot].unwrap_or_default();
                         let layout = read_layout(base as u64, count, cptr, &st, &candidates, prev);
                         let packed = PadLayout::tag(seat) | layout.0;
                         LAYOUT.store(packed, Ordering::Release);
@@ -818,6 +824,10 @@ unsafe extern "C" fn input_update(_regs: *mut Regs) {
                     if patch_native {
                         bind_actions(base, &mut st, count, cptr, &candidates, cfg.aircraft_bumper_yaw);
                     }
+                } else if layout_seat == Some(Seat::None) {
+                    // A temporarily unavailable control table is also an incomplete scan.
+                    let foot = st.logged_layouts[0].unwrap_or_default();
+                    LAYOUT.store(PadLayout::tag(Seat::None) | foot.0, Ordering::Release);
                 } else {
                     LAYOUT.store(0, Ordering::Release);
                 }
@@ -1074,7 +1084,10 @@ impl LayoutMasks {
     /// resolve to one button per action keeps all of `prev`. Interaction
     /// prompts switch sprint, jump and crouch mappings off and on, and falling
     /// back to Classic then swaps keys and prompt labels mid-game (#1304).
-    /// With `prev` Classic, this is the plain scan.
+    /// With `prev` Classic, this is the plain scan. Deliberately, an action
+    /// the player genuinely unbound also keeps its `prev` route until a clear
+    /// scan reads it again: unreadable and unbound look the same here, and
+    /// guessing Classic is the bug being fixed.
     fn resolve_from(&self, seat: Option<Seat>, prev: PadLayout) -> PadLayout {
         let foot = seat == Some(Seat::None);
         // Standard moves sprint A -> LS, crouch LS -> B and jump X -> A.
@@ -1105,6 +1118,18 @@ impl LayoutMasks {
             }
         }
         layout
+    }
+}
+
+/// Remembered-layout slot per seat. Slot 0 is the foot layout only:
+/// passenger and aircraft seats never scan a layout, so they get no slot
+/// and can neither read nor overwrite the foot `prev`.
+fn layout_slot(seat: Seat) -> Option<usize> {
+    match seat {
+        Seat::None => Some(0),
+        Seat::Driver => Some(1),
+        Seat::BoatDriver => Some(2),
+        Seat::AircraftPilot | Seat::DronePilot | Seat::Passenger => None,
     }
 }
 
@@ -1915,8 +1940,8 @@ pub(crate) fn our_window_in_front() -> bool {
 fn vk_down(vk: u8) -> bool {
     match vk {
         0 => false,
-        _ if crate::modules::gameinput::is_perf_key(vk) => false,
-        0x79 | 0x1b if mnk::closing_key(vk, mnk::CLOSING_INPUTS.load(Ordering::Acquire)) => false,
+        _ if crate::modules::gameinput::shortcut(vk) => false,
+        _ if mnk::closing_key(vk, mnk::CLOSING_INPUTS.load(Ordering::Acquire)) => false,
         _ if mnk::is_mouse_button(vk) => mnk::mouse_button_held(vk, 0),
         // Generic Shift / Ctrl / Alt match either left or right side.
         0x10 => unsafe { GetAsyncKeyState(0xA0) < 0 || GetAsyncKeyState(0xA1) < 0 },
@@ -2257,6 +2282,18 @@ mod tests {
             LayoutMasks::default().resolve_from(car, standard_routes()),
             PadLayout::default()
         );
+    }
+
+    #[test]
+    fn only_foot_driver_and_boat_have_remembered_layout_slots() {
+        // Slot 0 feeds the foot scan's `prev`, so no other seat may share it:
+        // a passenger or pilot layout must never carry into the foot scan.
+        assert_eq!(layout_slot(Seat::None), Some(0));
+        assert_eq!(layout_slot(Seat::Driver), Some(1));
+        assert_eq!(layout_slot(Seat::BoatDriver), Some(2));
+        assert_eq!(layout_slot(Seat::AircraftPilot), None);
+        assert_eq!(layout_slot(Seat::DronePilot), None);
+        assert_eq!(layout_slot(Seat::Passenger), None);
     }
 
     #[test]
