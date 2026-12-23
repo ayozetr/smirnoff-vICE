@@ -4,7 +4,7 @@
 
 smirnoff-vICE is an Xbox Series compatibility layer for Windows x64 and Linux (through Proton), tuned for NVIDIA cards on Linux. It is based on VODKA v0.9.1 and runs the title from a copy you supply. **It ships no game files.** You need your own copy of the game, build 1.0.2.1.
 
-> Status: experimental. The latest version is [1.1.0](https://github.com/ayozetr/smirnoff-vICE/releases/latest).
+> Status: experimental. The latest version is [1.2.0](https://github.com/ayozetr/smirnoff-vICE/releases/latest).
 
 ## Download
 
