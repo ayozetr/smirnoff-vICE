@@ -58,9 +58,12 @@ struct BasicInfo {
 #[repr(C, align(16))]
 struct Aligned(CONTEXT);
 
-/// Prints every other thread's stack to stderr. Each thread is suspended
-/// only while its context is read and unwound into a buffer allocated
-/// beforehand (it may hold the heap lock).
+/// Prints every other thread's stack to stderr and to the log, one thread
+/// at a time, so a dump that stops partway keeps what it had. The log is
+/// the copy that survives under Proton builds that lose the process's
+/// stderr. Each thread is suspended only while its context is read and
+/// unwound into a buffer allocated beforehand (it may hold the heap lock);
+/// its text is written after it runs again.
 pub fn dump_stacks() {
     // SAFETY: plain queries and a snapshot of this process's threads.
     let (me, process, snapshot) = unsafe {
@@ -90,6 +93,7 @@ pub fn dump_stacks() {
     unsafe { CloseHandle(snapshot) };
     let mut stderr = std::io::stderr();
     let _ = writeln!(stderr, "larp: stacks of {} threads", ids.len());
+    tracing::warn!("stacks of {} threads", ids.len());
     let title = crate::threads::title_bounds();
     for id in ids {
         // SAFETY: opens a thread of our own process.
@@ -106,8 +110,9 @@ pub fn dump_stacks() {
         // SAFETY: zeroed is a valid CONTEXT.
         let mut context = Aligned(unsafe { std::mem::zeroed() });
         let (frames, (priority, base)) = frames_of(thread, &mut context);
+        let mut text = Vec::new();
         let _ = writeln!(
-            stderr,
+            text,
             "  thread {id} \"{}\" start {} priority {priority} (base {base})",
             name_of(thread),
             locate(start_of(thread))
@@ -116,13 +121,16 @@ pub fn dump_stacks() {
             && let Some(&pc) = frames.first()
             && let Some(rva) = title_frame(pc as usize, image, size)
         {
-            let _ = report_title(&mut stderr, &context.0, image, rva);
+            let _ = report_title(&mut text, &context.0, image, rva);
         }
         for (i, pc) in frames.into_iter().enumerate() {
-            let _ = writeln!(stderr, "    #{i:<2} {}", locate(pc as usize));
+            let _ = writeln!(text, "    #{i:<2} {}", locate(pc as usize));
         }
         // SAFETY: we opened it.
         unsafe { CloseHandle(thread) };
+        let _ = stderr.write_all(&text);
+        let text = String::from_utf8_lossy(&text);
+        tracing::warn!("stack of thread {id}:\n{}", text.trim_end());
     }
 }
 

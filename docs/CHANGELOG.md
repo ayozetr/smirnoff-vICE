@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- When the game stops drawing frames for good, the thread stacks the stall watchdog prints now also go to `last-run.log`. Before, they went only to stderr, which some Proton builds lose (#14).
+
 ## 1.2.0 - VODKA v0.9.1 base
 
 smirnoff-vICE now builds on VODKA v0.9.1. Our own changes stay on top, as in 1.1.0.
