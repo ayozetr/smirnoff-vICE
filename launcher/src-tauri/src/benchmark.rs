@@ -27,17 +27,18 @@ use crate::{
 const VERSION: &str = "0.7.3.post1";
 const PACKAGE: &str = "virage-v0.7.3.post1-win-x64";
 // Built from audited VIrage v0.7.3 source (commit 051e97ea + shutdown/warmup fixes)
-// and hosted on VODKA's releases, now served from git.vodka.build with the old
-// GitHub address as a fallback. The SHA-256 pin makes the host irrelevant to
-// what runs; this project's releases do not carry the package.
+// and hosted on VODKA's releases, now served from git.gtahub.st. The
+// git.vodka.build address, which redirects there, is the fallback. The
+// SHA-256 pin makes the host irrelevant to what runs; this project's
+// releases do not carry the package.
 const SHA256: &str = "6cf62eefc08fa4f4b754e2d645f490c2cffeb32c93f35244c0749e9d197d1423";
 const RELEASE: &str = "v0.9.0";
 
 fn download_urls() -> [String; 2] {
     let asset = format!("{PACKAGE}.zip");
     [
+        format!("https://git.gtahub.st/skuza/vodka/releases/download/{RELEASE}/{asset}"),
         format!("https://git.vodka.build/skuza/vodka/releases/download/{RELEASE}/{asset}"),
-        format!("https://github.com/skuza-oss/vodka/releases/download/{RELEASE}/{asset}"),
     ]
 }
 const DISTURBED: &str = "Benchmark was disturbed by background load or window focus loss.";

@@ -1,6 +1,6 @@
 # Upstream work in smirnoff-vICE
 
-smirnoff-vICE started from VODKA v0.8.1 (commit `da4549a`), itself a fork of larp, moved to VODKA v0.9.0 (tag `v0.9.0`) for 1.1.0 and to VODKA v0.9.1 (tag `v0.9.1`) for 1.2.0. VODKA's GitHub repository is gone; its code and releases are at https://git.vodka.build/skuza/vodka, which does not carry the older pull requests. Most pull requests in the table below are part of v0.9.0 now; where v0.9.0 has a later form of a change, that form is the one kept. Fixes from VODKA's open pull requests and from other GPL-3.0 forks are brought in one topic at a time, each with credit in its commit, in [CHANGELOG.md](CHANGELOG.md) and in the README.
+smirnoff-vICE started from VODKA v0.8.1 (commit `da4549a`), itself a fork of larp, moved to VODKA v0.9.0 (tag `v0.9.0`) for 1.1.0 and to VODKA v0.9.1 (tag `v0.9.1`) for 1.2.0. VODKA's GitHub repository is gone; its code and releases are at https://git.gtahub.st/skuza/vodka (git.vodka.build until late December 2026), which does not carry the older pull requests. Most pull requests in the table below are part of v0.9.0 now; where v0.9.0 has a later form of a change, that form is the one kept. Fixes from VODKA's open pull requests and from other GPL-3.0 forks are brought in one topic at a time, each with credit in its commit, in [CHANGELOG.md](CHANGELOG.md) and in the README.
 
 ## Brought in
 
@@ -90,7 +90,7 @@ smirnoff-vICE started from VODKA v0.8.1 (commit `da4549a`), itself a fork of lar
 
 ## How to bring in the next one
 
-1. Fetch the pull request's diff (the pull request's `.diff` from git.vodka.build) and try `git apply --check` on `linux-prs`.
+1. Fetch the pull request's diff (the pull request's `.diff` from git.gtahub.st) and try `git apply --check` on `linux-prs`.
 2. On a conflict, fetch the pull request's head into a temporary ref and apply with `git apply -3`; delete the ref afterwards and never push it.
 3. State the shader cache impact: any change under `crates/larp-shader` changes the translator digest and rebuilds every cache once. Keep the hash salts in `shader_cache.rs` as they are. It also leaves the embedded translation manifest (`crates/larp-shader/translation/`) stale: branch builds only warn about it (`-AllowStaleManifest`), but a release must regenerate it from the game's shaders with `svice.exe shader-manifest` first. The VODKA v0.8.1 manifest is stale since #4573 and #4534.
 4. One commit per topic, with the author and the pull request number. Add it to the table above and to the changelog.
