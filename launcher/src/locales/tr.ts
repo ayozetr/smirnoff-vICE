@@ -1112,8 +1112,6 @@ export default {
   "Interact / D-Pad Right": "Etkileşime geç / Sağ yön tuşu",
   "Interface size": "Arayüz boyutu",
   "Invalid path": "Geçersiz yol",
-  "Official website": "Resmî web sitesi",
-  "Open the official VODKA website (vodka.build)": "VODKA’nın resmî web sitesini aç (vodka.build)",
   "Jump / Climb / Boat jump": "Zıpla / Tırman / Tekneyle zıpla",
   "Jump to latest": "En sona git",
   "Jump, climb, boat jump, or Cinematic Auto Drive.": "Zıplar, tırmanır, tekneyle zıplar veya sinematik modda otomatik sürüşü etkinleştirir.",

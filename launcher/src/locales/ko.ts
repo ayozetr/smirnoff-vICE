@@ -1174,8 +1174,6 @@ export default {
   "Interact / D-Pad Right": "상호작용 / 십자키 오른쪽",
   "Interface size": "인터페이스 크기",
   "Invalid path": "잘못된 경로",
-  "Official website": "공식 웹사이트",
-  "Open the official VODKA website (vodka.build)": "VODKA 공식 웹사이트(vodka.build) 열기",
   "Jump / Climb / Boat jump": "점프 / 오르기 / 보트 점프",
   "Jump to latest": "최신 로그로 이동",
   "Jump, climb, boat jump, or Cinematic Auto Drive.": "점프, 장애물 넘기, 보트 점프 또는 시네마틱 자동 주행.",

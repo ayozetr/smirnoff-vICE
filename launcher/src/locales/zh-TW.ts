@@ -1185,8 +1185,6 @@ export default {
   "Interact / D-Pad Right": "互動 / 方向鍵右",
   "Interface size": "介面縮放",
   "Invalid path": "無效路徑",
-  "Official website": "官方網站",
-  "Open the official VODKA website (vodka.build)": "開啟 VODKA 官方網站（vodka.build）",
   "Jump / Climb / Boat jump": "跳躍 / 攀爬 / 船隻躍起",
   "Jump to latest": "跳到最新輸出",
   "Jump, climb, boat jump, or Cinematic Auto Drive.": "跳躍、攀爬、駕船時躍起或電影視角自動駕駛。",

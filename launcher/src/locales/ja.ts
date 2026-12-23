@@ -1037,8 +1037,6 @@ export default {
   "Interact / D-Pad Right": "インタラクト / 十字キー右",
   "Interface size": "インターフェースのサイズ",
   "Invalid path": "無効なパス",
-  "Official website": "公式サイト",
-  "Open the official VODKA website (vodka.build)": "VODKA 公式サイト（vodka.build）を開く",
   "Jump / Climb / Boat jump": "ジャンプ / よじ登る / ボートジャンプ",
   "Jump to latest": "最新へ移動",
   "Keep only one key for this action.": "この操作に割り当てられるキーは 1 つだけです。",

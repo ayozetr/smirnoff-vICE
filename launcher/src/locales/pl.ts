@@ -1133,8 +1133,6 @@ export default {
   "Interact / D-Pad Right": "Interakcja / krzyżak w prawo",
   "Interface size": "Rozmiar interfejsu",
   "Invalid path": "Nieprawidłowa ścieżka",
-  "Official website": "Oficjalna strona",
-  "Open the official VODKA website (vodka.build)": "Otwórz oficjalną stronę VODKA (vodka.build)",
   "Jump / Climb / Boat jump": "Skok / wspinaczka / skok łodzią",
   "Jump to latest": "Przejdź do najnowszych",
   "Jump, climb, boat jump, or Cinematic Auto Drive.": "Skok, wspinaczka, skok łodzią lub automatyczna jazda w trybie filmowym.",

@@ -1188,8 +1188,6 @@ export default {
   "Interact / D-Pad Right": "Взаимодействие / крестовина вправо",
   "Interface size": "Масштаб интерфейса",
   "Invalid path": "Неверный путь",
-  "Official website": "Официальный сайт",
-  "Open the official VODKA website (vodka.build)": "Открыть официальный сайт VODKA (vodka.build)",
   "Jump / Climb / Boat jump": "Прыжок / Подъём / Прыжок на лодке",
   "Jump to latest": "К последним строкам",
   "Jump, climb, boat jump, or Cinematic Auto Drive.": "Прыжок, подъём, прыжок лодки или автопилот в кинорежиме.",
