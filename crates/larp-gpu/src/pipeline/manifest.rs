@@ -287,6 +287,10 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_STACKS",
     "LARP_STACKS_AT_KILL",
     "LARP_TITLE_WATCHDOG",
+    // Hooks on the title's motion task locks (apps/larp hooks/node_lock.rs
+    // and node_wait.rs): no pipeline is described otherwise.
+    "LARP_NODE_LOCK_PAIR",
+    "LARP_NODE_WAIT_S",
     // The D3D12 debug layer and GPU-based validation add messages and crash
     // reports (`LARP_D3D12_DRED` is above); no pipeline is described
     // otherwise. Keep the manifest on with them, or a GPU crash it is part of
