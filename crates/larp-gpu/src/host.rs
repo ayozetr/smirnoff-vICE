@@ -22934,6 +22934,7 @@ impl Meter {
                 present_us: h_us[HITCH_PRESENT],
                 paced_us,
             });
+            crate::cardawake::frame(frame_draws);
             if thresh > 0 && u64::from(dt_us) >= thresh && !crate::pipeline::startup_active() {
                 let (recovers, wait_us) = FRAME_BATCH_STATS.get().map_or((0, 0), |take| take());
                 let [card_room_mb, moved_off_card_mb] = crate::cardpages::now_mb();

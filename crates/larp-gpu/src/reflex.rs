@@ -255,6 +255,21 @@ static GIVEN_LIMIT: AtomicU32 = AtomicU32::new(u32::MAX);
 static ACTIVE: AtomicBool = AtomicBool::new(false);
 const NONE: u8 = u8::MAX;
 
+/// Whether the card is to be kept awake whatever the mode
+/// ([`crate::cardawake`]), and whether the driver was last told so.
+static LIFT: AtomicBool = AtomicBool::new(false);
+static GIVEN_LIFT: AtomicBool = AtomicBool::new(false);
+
+/// Asks that the card stay at its highest performance state whatever the load,
+/// or no longer. The driver hears of it as it does of the mode, at the title's
+/// next tick or marker ([`give_lift`]).
+pub(crate) fn lift(awake: bool) {
+    LIFT.store(awake, Relaxed);
+}
+
+/// One thread at a time gives the driver a mode ([`give`], [`give_lift`]).
+static GIVING: Mutex<()> = Mutex::new(());
+
 /// Asks for `mode`, from any thread at any time.
 pub fn set(mode: Mode) {
     WANTED.store(mode as u8, Relaxed);
@@ -1120,6 +1135,9 @@ fn api() -> Option<Backend> {
     if GIVEN.load(Relaxed) != wanted || GIVEN_LIMIT.load(Relaxed) != limit {
         give(wanted, limit);
     }
+    if LIFT.load(Relaxed) != GIVEN_LIFT.load(Relaxed) && GIVEN.load(Relaxed) != NONE {
+        give_lift();
+    }
     if !ACTIVE.load(Relaxed) {
         return None;
     }
@@ -1145,7 +1163,6 @@ pub(crate) fn presenting_frame() -> u64 {
 /// ([`tick_begin`]) never holds it. Lock order: this one, then [`Frames`].
 #[cold]
 fn give(wanted: u8, limit: u32) {
-    static GIVING: Mutex<()> = Mutex::new(());
     let _one = GIVING.lock().unwrap_or_else(PoisonError::into_inner);
     if GIVEN.load(Relaxed) == wanted && GIVEN_LIMIT.load(Relaxed) == limit {
         return;
@@ -1177,6 +1194,8 @@ fn give(wanted: u8, limit: u32) {
         set_active(&mut frames, active_after(wanted, given));
         GIVEN_LIMIT.store(limit, Relaxed);
         GIVEN.store(wanted, Relaxed);
+        // The mode just given has taken the lift away.
+        GIVEN_LIFT.store(false, Relaxed);
         return;
     }
     // Off with NVAPI never loaded: nothing to tell the driver.
@@ -1211,6 +1230,36 @@ fn give(wanted: u8, limit: u32) {
     set_active(&mut frames, active_after(wanted, active));
     GIVEN_LIMIT.store(0, Relaxed);
     GIVEN.store(wanted, Relaxed);
+    GIVEN_LIFT.store(false, Relaxed);
+}
+
+/// Tells the driver of [`lift`]: the boost of the mode as it was last given,
+/// and nothing else of it. No activation, frame or verdict changes. Where the
+/// mode is Streamline's and on it goes through Streamline; otherwise to the
+/// driver itself, whose boost does not need its low latency mode. Under Proton
+/// that is DXVK-NVAPI's NvAPI_D3D_SetSleepMode, which hands the boost to
+/// vkd3d-proton (VK_NV_low_latency2); without NVAPI nothing is given.
+#[cold]
+fn give_lift() {
+    let _one = GIVING.lock().unwrap_or_else(PoisonError::into_inner);
+    let lift = LIFT.load(Relaxed);
+    if GIVEN_LIFT.swap(lift, Relaxed) == lift || crate::xefg::reserves_latency() {
+        return;
+    }
+    let mode = GIVEN.load(Relaxed);
+    let boost = lift || mode == Mode::Boost as u8;
+    let streamline = crate::streamline::active();
+    let given = if streamline && mode != Mode::Off as u8 {
+        let limit = GIVEN_LIMIT.load(Relaxed);
+        crate::streamline::reflex_mode(u32::from(if boost { Mode::Boost as u8 } else { mode }), limit)
+    } else {
+        API.get_or_init(load).as_ref().is_ok_and(|api| {
+            let frames = frames();
+            let low_latency = !streamline && frames.active && !frames.paused;
+            api.give_mode(low_latency, boost) == 0
+        })
+    };
+    tracing::info!(awake = lift, given, "the card's clocks: kept up while the title draws next to nothing");
 }
 
 /// Whether the mode as given leaves anything to do: the driver's sleep and
@@ -1387,7 +1436,7 @@ impl Frames {
     fn pace(&mut self, api: &Api, boost: bool, policy: CpuSleep, verdict: u64, held: bool) -> bool {
         let sleeps = should_sleep(policy, cpu_bound_in(verdict, self.stamp.generation), held);
         if self.active && sleeps == self.paused {
-            if api.give_mode(sleeps, sleeps && boost) == 0 {
+            if api.give_mode(sleeps, (sleeps && boost) || GIVEN_LIFT.load(Relaxed)) == 0 {
                 self.paused = !sleeps;
             } else {
                 REFUSED.fetch_add(1, Relaxed);

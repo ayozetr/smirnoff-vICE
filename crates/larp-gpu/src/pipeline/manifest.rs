@@ -265,6 +265,7 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_LOG",
     "LARP_LOG_FILE",
     "LARP_CARD_TIMES",
+    "LARP_CARD_AWAKE",
     "LARP_CARD_WAIT",
     "LARP_CARD_WAIT_BOUND_S",
     // Private recording paths, sample position and pacing have no effect
