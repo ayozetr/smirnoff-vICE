@@ -182,6 +182,27 @@ const PRESET_E: u32 = 5;
 const PRESET_F: u32 = 6;
 const PRESET_F_MIN_DRIVER: u32 = 58000;
 
+/// The preset for one mode: [`preset`], except that with `LARP_RR_PRESET`
+/// unset or `auto` DLAA, Ultra Quality, Quality and Balanced run E and only
+/// Performance and Ultra Performance run F. F keeps hair, skin and signs
+/// sharper while the camera turns, but trembles more where it is dark: by 15 %
+/// under a turning camera, by a sixth to three quarters under a still one.
+pub(crate) fn preset_for_mode(performance: bool) -> u32 {
+    static BY_MODE: OnceLock<bool> = OnceLock::new();
+    let by_mode = *BY_MODE.get_or_init(|| follows_mode(&std::env::var("LARP_RR_PRESET").unwrap_or_default()));
+    mode_preset(preset(), by_mode, performance)
+}
+
+/// Whether `LARP_RR_PRESET` leaves the preset to the mode: unset or `auto`.
+fn follows_mode(raw: &str) -> bool {
+    matches!(raw.trim().to_ascii_lowercase().as_str(), "" | "auto")
+}
+
+/// `chosen` ([`preset`]), or E on a quality mode when the preset follows the mode.
+const fn mode_preset(chosen: u32, by_mode: bool, performance: bool) -> u32 {
+    if by_mode && !performance { PRESET_E } else { chosen }
+}
+
 pub(crate) fn preset() -> u32 {
     static PRESET: OnceLock<u32> = OnceLock::new();
     *PRESET.get_or_init(|| {
@@ -1091,6 +1112,25 @@ mod tests {
         }
         for (raw, hint) in [("default", 0), ("d", 4), ("E", 5), ("k", 11)] {
             assert_eq!(preset_for(raw, false, || panic!("no probe needed")), (hint, None));
+        }
+    }
+
+    #[test]
+    fn rr_runs_e_from_balanced_up_and_f_below_unless_a_preset_is_asked() {
+        for raw in ["", " auto ", "AUTO"] {
+            assert!(follows_mode(raw), "{raw:?}");
+        }
+        for raw in ["default", "f", "E", "k"] {
+            assert!(!follows_mode(raw), "{raw:?}");
+        }
+        assert_eq!(mode_preset(PRESET_F, true, false), PRESET_E);
+        assert_eq!(mode_preset(PRESET_F, true, true), PRESET_F);
+        // A driver without F already took the chosen preset to E.
+        assert_eq!(mode_preset(PRESET_E, true, true), PRESET_E);
+        for chosen in [0, 4, PRESET_E, PRESET_F, 11] {
+            for performance in [false, true] {
+                assert_eq!(mode_preset(chosen, false, performance), chosen);
+            }
         }
     }
 

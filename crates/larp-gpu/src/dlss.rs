@@ -1467,6 +1467,12 @@ fn perf_quality(ratio: f32) -> i32 {
     }
 }
 
+/// Whether NGX perf-quality value `quality` ([`perf_quality`]) is a
+/// performance mode: MaxPerf (0) or UltraPerformance (3).
+const fn performance_mode(quality: i32) -> bool {
+    matches!(quality, 0 | 3)
+}
+
 /// Makes a feature on `list` for a render size up to `render` and an output
 /// of `output`.
 fn make_feature(
@@ -1526,7 +1532,7 @@ fn make_feature(
                 c"RayReconstruction.Hint.Render.Preset.UltraPerformance",
                 c"RayReconstruction.Hint.Render.Preset.UltraQuality",
             ],
-            crate::rr::preset(),
+            crate::rr::preset_for_mode(performance_mode(quality)),
         )
     } else {
         (
@@ -3798,6 +3804,13 @@ mod tests {
                 let width = lines.min(output / 16).max(1) * 16;
                 assert_eq!(perf_quality(width as f32 / output as f32), expected, "{output} at {scale}");
             }
+        }
+    }
+
+    #[test]
+    fn only_performance_and_ultra_performance_are_performance_modes() {
+        for (ratio, performance) in [(1.0, false), (0.667, false), (0.58, false), (0.5, true), (0.333, true)] {
+            assert_eq!(super::performance_mode(perf_quality(ratio)), performance, "{ratio}");
         }
     }
 
