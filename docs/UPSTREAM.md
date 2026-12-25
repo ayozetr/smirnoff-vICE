@@ -7,6 +7,11 @@ smirnoff-vICE started from VODKA v0.8.1 (commit `da4549a`), itself a fork of lar
 | Source | Author | What it does |
 |---|---|---|
 | Vodka Continued (after v0.9.2) | ClemEsBot1 and contributors | Engine fixes (about 140 commits), launcher fixes (32) and c0ldpiston's FSR 3.1 frame generation fixes; each commit message lists every change with its author and Vodka Continued commit |
+| Tequila 41e52f4, 5dcf377 | recompdev | Gives back a task lock the title leaves taken, and ends a freeze on a lock nobody gives back |
+| Tequila 827e112 | recompdev (after larp-more-better) | Tree quality above the title's own without trees vanishing (the draw distance part was already in v0.9.1) |
+| Tequila e314476 | recompdev | Series S's hand sharpening left out under DLSS, FSR and XeSS |
+| Tequila accf510 | recompdev | Card kept awake behind menus and black screens, opt-in here |
+| Tequila be81e62, c9927c7 | recompdev (after larp-more-better, sov87) | Newer weather fix, still off by default |
 | VODKA #3844 | HombaGay420 | Ends the title with `ExitProcess` under Wine so the NVIDIA driver keeps its shader disk cache |
 | VODKA #2769 | eth0ws | 2 GiB NVIDIA shader heap under Proton through `DXVK_NVAPI_DRS_SETTINGS` |
 | VODKA #2680 | HombaGay420 | A held key no longer flips automatic prompts to key caps |
@@ -58,6 +63,11 @@ smirnoff-vICE started from VODKA v0.8.1 (commit `da4549a`), itself a fork of lar
 | Source | Reason |
 |---|---|
 | Vodka Continued: updater, crash report relay, Quit Game, Sunset look and names, smoothed lamp shadows, 60 FPS default, nitro key, overlay position | Its own identity and services, Windows-only add-ons, or new defaults that change how the game looks |
+| Tequila c877cad, b9154cb | The broken-texel fill before DLSS sits on a cleaning stage of about 850 lines this tree does not have |
+| Tequila 7211fc1 | A shader translator change found in the code, not in the game; it would rebuild every shader |
+| Tequila hand-written shaders | Sun shadow, painted-over layers and about 150 performance shaders: written for Tequila's shader interface files, and several replace programs this tree does not have |
+| Tequila 6d22205, 47b5220 | Super Resolution already keeps preset K on RTX 20 and 30 here, and v0.9.2 brings its own Ray Reconstruction preset choice |
+| Tequila 8857803 | HDR fallback already in v0.9.1 |
 | VODKA #4378 | Rewrites the same trim function as #4381 |
 | VODKA #4486 | Rewrites the prompt icon generation that #3940 also changes; needs a manual merge and a playtest |
 | VODKA #1033 | Out of date; #2868 covers the same case |

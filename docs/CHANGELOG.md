@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-smirnoff-vICE now builds on VODKA v0.9.2. Our own changes stay on top.
+smirnoff-vICE now builds on VODKA v0.9.2, with the fixes Vodka Continued gathered after it and a few from Tequila. Our own changes stay on top.
+
+**Upgrade from 1.2.0.** The first start is a cold one, once: the list of warm pipelines is now keyed by the pipeline code, so it survives later updates. Seven lamp shadow shaders are rebuilt, and the Benchmark downloads VIrage again. Replace `svice.exe` and `shader-replace/` together. Settings, saves and the prefix stay as they are.
 
 ### From Vodka Continued
 [Vodka Continued](https://git.gtahub.st/ClemEsBot1/vodka-continued) carries VODKA on. Its fixes after v0.9.2 are brought in, with this project's names, updater and launcher kept.
@@ -23,6 +25,15 @@ smirnoff-vICE now builds on VODKA v0.9.2. Our own changes stay on top.
 - The launcher: choice of display, playtime, mod profiles and mod update checks, and a Vietnamese translation.
 - The launcher's updates stay as in this project, and the Benchmark downloads from VIrage's own release; v0.9.2's switch to its own host is left out.
 
+### From Tequila
+Ported from [Tequila](https://github.com/recompdev/tequila) (GPL-3.0-or-later) by recompdev, adapted to this tree. Played for about 20 minutes on Linux with an RTX 3060.
+- A freeze where the game leaves one of its own task locks taken: the lock is given back (`LARP_NODE_LOCK_PAIR=0` turns this off), and a lock nobody gives back for 15 s is named in the log, with every thread's stack, and handed on (`LARP_NODE_WAIT_S`, `0` turns it off).
+- Tree quality above the game's own no longer makes trees vanish, so a high Trees or Distant stand-ins setting chosen before the start now applies (based on larp-more-better v0.8.1).
+- Series S: the game's own texture sharpening is left out under DLSS, FSR and XeSS, where it shows as stripes and dots that change every frame (`LARP_TITLE_MIP_BIAS=1` keeps it).
+- Weather that stays stuck after a mission or a script: the weather fix is brought up to date (based on larp-more-better v0.7.0, weather fix by sov87). It is still off by default.
+- Optional: `LARP_CARD_AWAKE=1` keeps the graphics card's clocks up behind the pause menu and on black screens, against slow first frames after them. Off by default; not yet tried under Proton.
+
+### Other changes
 - The Benchmark downloads VIrage v0.7.3 from VIrage's own release on GitHub, pinned to the SHA-256 in its SHA256SUMS. VODKA's hosts and its source-built 0.7.3.post1 package are gone. The first run downloads VIrage again.
 - When the game stops drawing frames for good, the thread stacks the stall watchdog prints now also go to `last-run.log`. Before, they went only to stderr, which some Proton builds lose (#14).
 

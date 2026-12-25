@@ -10,6 +10,7 @@ smirnoff-vICE is a modified version of VODKA v0.9.2, itself a fork of larp. Thir
 - **Vodka Continued**, by ClemEsBot1 and contributors (GPL-3.0-or-later), carries VODKA on after v0.9.2; its engine and launcher fixes are brought in, each credited by name in the commits: Ibn_razzi, Ibn-batutta, hombx, rodziggy, lixonik, Sanjxz, grosterr, samblian, recompdev, ERROR890, xicvz, zDiazG, vanya890, Habib, FIocker, finn, Nikita, imbusy, corych and others. **c0ldpiston** wrote the FSR 3.1 frame generation fixes for the car, its shadow and the screen edges. [Vodka Continued](https://git.gtahub.st/ClemEsBot1/vodka-continued).
 - **AMD FidelityFX SDK 2.4.0** (MIT): 13 source files, patched, for the frame generation fixes; its notice ships in `licenses/D3D12MA-NOTICES.txt`.
 - **VIrage**, by VIrage-bench (GPL-3.0), is the Benchmark, downloaded from its own v0.7.3 release. [VIrage](https://github.com/VIrage-bench/VIrage).
+- **Tequila**, by recompdev (GPL-3.0-or-later), provided the task lock fixes (`LARP_NODE_LOCK_PAIR`, `LARP_NODE_WAIT_S`), the tree quality patch, the Series S sharpening hold, the card wake (`LARP_CARD_AWAKE`) and the newer weather fix. Tequila credits **larp-more-better** for the tree quality and weather work and **sov87** for the original weather fix. [Tequila](https://github.com/recompdev/tequila).
 - **VIne-xmem**, by Tim van Oudheusden (GPL-3.0), provided the `GetAddrInfoExA` fallback.
 - **Saira Condensed** (Omnibus-Type) and **Barlow** (Jeremy Tribby), both SIL Open Font License 1.1, are the launcher's fonts.
 
