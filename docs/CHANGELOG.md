@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### From Tequila
+Ported from [Tequila](https://github.com/recompdev/tequila) (GPL-3.0-or-later) by recompdev, adapted to this tree. None of it has been played on Linux yet.
+- A freeze where the game leaves one of its own task locks taken: the lock is given back (`LARP_NODE_LOCK_PAIR=0` turns this off), and a lock nobody gives back for 15 s is named in the log, with every thread's stack, and handed on (`LARP_NODE_WAIT_S`, `0` turns it off).
+- Tree quality above the game's own no longer makes trees vanish, so a high Trees or Distant stand-ins setting chosen before the start now applies (based on larp-more-better v0.8.1).
+- Series S: the game's own texture sharpening is left out under DLSS, FSR and XeSS, where it shows as stripes and dots that change every frame (`LARP_TITLE_MIP_BIAS=1` keeps it).
+- Ray Reconstruction runs preset E from Balanced up when no preset is chosen; Performance and Ultra Performance keep F.
+- Weather that stays stuck after a mission or a script: the weather fix is brought up to date (based on larp-more-better v0.7.0, weather fix by sov87). It is still off by default.
+- Optional: `LARP_CARD_AWAKE=1` keeps the graphics card's clocks up behind the pause menu and on black screens, against slow first frames after them. Off by default; not yet tried under Proton.
+
+### Other changes
 - The Benchmark downloads VIrage from git.gtahub.st, VODKA's new release host. The old git.vodka.build address, which redirects there, is the fallback. The SHA-256 check is unchanged.
 - When the game stops drawing frames for good, the thread stacks the stall watchdog prints now also go to `last-run.log`. Before, they went only to stderr, which some Proton builds lose (#14).
 
