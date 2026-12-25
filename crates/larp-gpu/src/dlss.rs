@@ -140,6 +140,16 @@ pub fn external_requested() -> bool {
     wanted() && NOT_USED.get().is_none() && asked_upscaler() != OWN
 }
 
+/// Whether the sharpness the title gives its textures by hand (`manual_mip_bias`: -1.5 levels on
+/// Series S, 0 on Series X), beside what its upscaler asks for, is left out: always under DLSS, FSR
+/// and XeSS. Made for the console's own upscaler, it draws fine patterns too sharp for ours, as
+/// stripes and dots that change with every frame. `LARP_TITLE_MIP_BIAS=1` keeps the title's.
+pub fn leaves_out_mip_bias() -> bool {
+    static KEPT: OnceLock<bool> = OnceLock::new();
+    let kept = *KEPT.get_or_init(|| std::env::var("LARP_TITLE_MIP_BIAS").is_ok_and(|v| v.trim() == "1"));
+    !kept && external_requested()
+}
+
 /// Whether the player's choice leaves the upscaling to DLSS where it is there.
 pub(crate) fn dlss_chosen() -> bool {
     wanted() && matches!(ASKED_UPSCALER.load(Relaxed), DEFAULT | DLSS)

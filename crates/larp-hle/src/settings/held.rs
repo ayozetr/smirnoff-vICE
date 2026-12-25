@@ -12,6 +12,7 @@
 //! | `alpha_transmission` | the title's own | coloured noise on faces above it | `LARP_THIN_LIGHT_ABOVE_RETAIL=1` |
 //! | `rt_local_shadows` | the title's own | blocky tiles from local lights above it | `LARP_RT_LOCAL_SHADOWS_ABOVE_RETAIL=1` |
 //! | `tree_tessellation_enabled` | off unless set | flickering trees, heavy GPU load | set it `on` |
+//! | `manual_mip_bias` | 0 under DLSS, FSR and XeSS, unless set | the title's own (Series S) shimmers under them | `LARP_TITLE_MIP_BIAS=1` |
 //!
 //! `LARP_ULTRA_HOLDS=0` turns every hold off at once. The tree hold is lifted
 //! as well once `apps/larp`'s tree patch is in ([`trees_fixed`]), which goes in
@@ -82,7 +83,23 @@ fn free() -> Free {
 /// The value to put for `key`, given what we wrote (`None`: nothing of
 /// ours) and the title's own; `None` leaves the block as it is.
 pub(super) fn value(key: &str, written: Option<f64>, title: Option<f64>) -> Option<f64> {
-    value_with(key, written, title, free())
+    let free = free();
+    // `LARP_ULTRA_HOLDS=0` lifts this hold as well, as it does every other.
+    if free != Free::ALL && title_mip_bias_left_out(key, written, title, larp_gpu::dlss::leaves_out_mip_bias) {
+        say(
+            key,
+            "manual_mip_bias held at 0 under DLSS, FSR and XeSS: the title's own sharpening by hand shimmers under them (LARP_TITLE_MIP_BIAS=1 keeps the title's)",
+        );
+        return Some(0.0);
+    }
+    value_with(key, written, title, free)
+}
+
+/// Whether the title's own sharpening of textures by hand (`manual_mip_bias`
+/// below 0: -1.5 on Series S) is left out, where our upscalers work (`left_out`,
+/// `larp_gpu::dlss::leaves_out_mip_bias`). A value the player gave stays.
+fn title_mip_bias_left_out(key: &str, written: Option<f64>, title: Option<f64>, left_out: impl Fn() -> bool) -> bool {
+    key == "manual_mip_bias" && written.is_none() && title.is_some_and(|t| t < 0.0) && left_out()
 }
 
 fn value_with(key: &str, written: Option<f64>, title: Option<f64>, free: Free) -> Option<f64> {
@@ -132,7 +149,7 @@ fn say(key: &str, why: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::{Free, value_with};
+    use super::{Free, title_mip_bias_left_out, value_with};
 
     const HELD: Free = Free {
         sun: false,
@@ -170,6 +187,17 @@ mod tests {
         assert_eq!(v("global_illumination_quality", None, Some(3.0)), None);
         assert_eq!(v("shadow_quality", Some(3.0), Some(1.0)), Some(3.0));
         assert_eq!(v("shadow_quality", None, Some(1.0)), None);
+    }
+
+    #[test]
+    fn the_titles_sharpening_by_hand_goes_only_under_our_upscalers_and_never_the_players() {
+        let left_out = |written, title, ours| title_mip_bias_left_out("manual_mip_bias", written, title, || ours);
+        assert!(left_out(None, Some(-1.5), true)); // Series S
+        assert!(!left_out(None, Some(-1.5), false)); // the title's own upscaler
+        assert!(!left_out(None, Some(0.0), true)); // Series X
+        assert!(!left_out(Some(-1.0), Some(-1.5), true)); // given by the player
+        assert!(!left_out(None, None, true));
+        assert!(!title_mip_bias_left_out("lod_scale", None, Some(-1.5), || true));
     }
 
     #[test]
