@@ -388,6 +388,17 @@ pub fn run(
     crate::hooks::view_pool_free(&hash, image.base());
     crate::hooks::reflection_tiles(&hash, image.base());
     crate::hooks::stream_band_choice(&hash, image.base());
+    // Trees above the title's own quality vanish without it (`tree_quality`).
+    // SAFETY: the mapped title image of this hash; no title thread runs yet.
+    // A failed patch leaves the trees held at the title's own quality; it
+    // must not keep the title from starting.
+    if larp_hle::settings::trees_asked() {
+        match unsafe { crate::tree_quality::install(&hash, image.base()) } {
+            Ok(true) => larp_hle::settings::trees_fixed(),
+            Ok(false) => {}
+            Err(error) => tracing::warn!(%error, "tree patch not made; trees stay at the title's own quality"),
+        }
+    }
     crate::hooks::settings(&hash, image.base());
     if larp_game::identify(&hash).is_some() {
         // SAFETY: the retail image for this hash, before any title thread starts.

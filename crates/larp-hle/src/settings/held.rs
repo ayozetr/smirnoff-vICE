@@ -8,13 +8,16 @@
 //! | Setting | Held at | Why | Switch |
 //! |---|---|---|---|
 //! | `rt_directional_shadows` | Low | hair glows in sunlight above it | `LARP_RT_SUN_ABOVE_LOW=1` |
-//! | `tree_quality`, `imposter_quality` | the title's own | trees vanish above it | `LARP_TREES_ABOVE_RETAIL=1` |
+//! | `tree_quality`, `imposter_quality` | the title's own, unless the tree patch is in | trees vanish above it | `LARP_TREES_ABOVE_RETAIL=1` |
 //! | `alpha_transmission` | the title's own | coloured noise on faces above it | `LARP_THIN_LIGHT_ABOVE_RETAIL=1` |
 //! | `rt_local_shadows` | the title's own | blocky tiles from local lights above it | `LARP_RT_LOCAL_SHADOWS_ABOVE_RETAIL=1` |
 //! | `tree_tessellation_enabled` | off unless set | flickering trees, heavy GPU load | set it `on` |
 //!
-//! `LARP_ULTRA_HOLDS=0` turns every hold off at once.
+//! `LARP_ULTRA_HOLDS=0` turns every hold off at once. The tree hold is lifted
+//! as well once `apps/larp`'s tree patch is in ([`trees_fixed`]), which goes in
+//! at the start only where the settings ask for better trees than the title's.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 /// Which holds are lifted (each `true` lets its setting run as asked).
@@ -51,9 +54,18 @@ impl Free {
     }
 }
 
+/// Set once `apps/larp`'s tree patch is in: trees no longer vanish above the
+/// title's own quality.
+static TREES_FIXED: AtomicBool = AtomicBool::new(false);
+
+/// See [`TREES_FIXED`]. Called before the title runs.
+pub(super) fn trees_fixed() {
+    TREES_FIXED.store(true, Ordering::Release);
+}
+
 fn free() -> Free {
     static FREE: OnceLock<Free> = OnceLock::new();
-    *FREE.get_or_init(|| {
+    let mut free = *FREE.get_or_init(|| {
         let words = ["0", "off", "false", "no", "1", "on", "true", "yes"];
         let lifted = larp_core::switch::word("LARP_ULTRA_HOLDS", &words)
             .is_some_and(|w| matches!(w, "0" | "off" | "false" | "no"));
@@ -62,7 +74,9 @@ fn free() -> Free {
             println!("settings       the retail setting holds are off (LARP_ULTRA_HOLDS=0)");
         }
         free
-    })
+    });
+    free.trees |= TREES_FIXED.load(Ordering::Acquire);
+    free
 }
 
 /// The value to put for `key`, given what we wrote (`None`: nothing of
@@ -87,7 +101,7 @@ fn value_with(key: &str, written: Option<f64>, title: Option<f64>, free: Free) -
             "rt_directional_shadows held at Low: above it hair glows in sunlight (LARP_RT_SUN_ABOVE_LOW=1 lets it run)",
         )),
         "tree_quality" | "imposter_quality" if !free.trees => above_title(written).map(|t| {
-            (t, "tree_quality / imposter_quality held at the title's own: trees vanish above it (LARP_TREES_ABOVE_RETAIL=1 lets it run)")
+            (t, "tree_quality / imposter_quality held at the title's own until the next start: trees vanish above it without the patch made there (LARP_TREES_ABOVE_RETAIL=1 lets it run)")
         }),
         "alpha_transmission" if !free.thin => above_title(written).map(|t| {
             (t, "alpha_transmission held at the title's own: faces fill with coloured noise above it (LARP_THIN_LIGHT_ABOVE_RETAIL=1 lets it run)")

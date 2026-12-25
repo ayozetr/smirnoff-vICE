@@ -447,16 +447,16 @@ options! {
         "small_cull_threshold" => row("Small object cutoff",
             "Objects smaller than this are hidden, so lower values keep more objects visible.").reverse(),
         "imposter_quality" => row("Distant stand-ins",
-            "Quality of the flat images that stand in for distant objects. Kept at or below the game's own \
-             setting by default: above it, trees vanish."),
+            "Quality of the flat images that stand in for distant objects. It goes above the game's own setting \
+             only if this or Trees was High or above at the start; else it stays at the game's own."),
         "sharpen_intensity" => row("Engine sharpening",
             "No part of the game is known to read this extra sharpening strength.").slider(),
     }
     WORLD("World, vehicles and people") {
         "particle_quality" => row("Particles", "Quality of particles such as smoke, sparks and dust."),
         "tree_quality" => row("Trees",
-            "Quality of the trees in the scene. Kept at or below the game's own setting by default: above it, \
-             trees vanish."),
+            "Quality of the trees in the scene. Above the game's own setting, detailed trees reach further, if \
+             this or Distant stand-ins was High or above at the start; else it stays at the game's own."),
         "vehicle_hd_count" => row("High-detail vehicles",
             "How many vehicles can appear in high detail at once.").slider(),
         "vehicle_lod_bias" => row("Vehicle detail bias", "Adjusts the level of detail the game chooses for vehicles."),
