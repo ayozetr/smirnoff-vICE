@@ -23,6 +23,8 @@ mod shader;
 mod subrender;
 mod shader_manifest;
 mod translate;
+mod tree_keys;
+mod tree_quality;
 mod weather;
 
 use std::path::PathBuf;

@@ -966,6 +966,29 @@ pub fn screen_effect_kept(effect: ScreenEffect) -> bool {
         .is_none_or(|v| v >= 0.5)
 }
 
+/// The least `tree_quality` or `imposter_quality` above every title default
+/// (`high`; medium on the Series X, low on the Series S).
+const TREES_ABOVE: f64 = 2.0;
+
+/// Whether this run's settings ask for better trees than the title's own: for
+/// `apps/larp`'s patch before the title runs, without which they vanish.
+pub fn trees_asked() -> bool {
+    let guard = state();
+    guard.as_ref().is_some_and(|s| trees_above(&s.opts))
+}
+
+fn trees_above(opts: &[Opt]) -> bool {
+    opts.iter()
+        .filter(|o| matches!(o.def.key, "tree_quality" | "imposter_quality"))
+        .any(|o| o.written().is_some_and(|v| v >= TREES_ABOVE))
+}
+
+/// Says that `apps/larp`'s tree patch is in: `tree_quality` and
+/// `imposter_quality` may go above the title's own from here on (`held`).
+pub fn trees_fixed() {
+    held::trees_fixed();
+}
+
 /// The title's settings manager is hooked: its apply always, its update's
 /// condition if `live` (else every change waits for the next start).
 pub fn hooked(manager: &'static SettingsManager, live: bool) {
@@ -2042,6 +2065,17 @@ mod tests {
             opts[0].running = pick;
             assert_eq!(opts[0].block_value(true, Some(1.0)), opts[0].written());
         }
+    }
+
+    #[test]
+    fn better_trees_are_asked_for_by_high_and_above() {
+        let asked = |text: &str| {
+            let mut opts = options(Path::new("settings.ini"), &file::File::parse(text));
+            opts.iter_mut().for_each(|o| o.env = None);
+            trees_above(&opts)
+        };
+        assert!(!asked("") && !asked("tree_quality = medium\n") && !asked("imposter_quality = low\n"));
+        assert!(asked("tree_quality = high\n") && asked("imposter_quality = ultra\n"));
     }
 
     #[test]
