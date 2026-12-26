@@ -56,6 +56,26 @@ try {
     Set-FixtureFile 'crates/larp-overlay/assets/OFL.txt' $archivoLicense
     $nisLicense = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '../../crates/larp-gpu/src/nis/LICENSE.txt'))
     Set-FixtureFile 'crates/larp-gpu/src/nis/LICENSE.txt' $nisLicense
+    $ffxLicense = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '../../crates/larp-gpu/src/fgcar/FidelityFX-LICENSE.txt'))
+    Set-FixtureFile 'crates/larp-gpu/src/fgcar/FidelityFX-LICENSE.txt' $ffxLicense
+    # The FidelityFX SDK file list a fresh build reads from larp-gpu's build.rs, and a
+    # stand-in for scripts/fetch-ffx.ps1 that fills stock/ offline and records each run.
+    Set-FixtureFile 'crates/larp-gpu/build.rs' @'
+const FILES: [(&str, &str); 1] = [
+    // sha256: 0000000000000000000000000000000000000000000000000000000000000000
+    (
+        "Kits/FidelityFX/fixture.h",
+        "0000000000000000000000000000000000000000000000000000000000000000",
+    ),
+];
+'@
+    Set-FixtureFile 'scripts/fetch-ffx.ps1' @'
+$stock = Join-Path $PSScriptRoot '..\target\ffx-fg-v2.4.0\stock\Kits\FidelityFX'
+[void][IO.Directory]::CreateDirectory($stock)
+[IO.File]::WriteAllText((Join-Path $stock 'fixture.h'), 'fixture')
+[IO.File]::AppendAllText((Join-Path $PSScriptRoot 'fetch-ffx.log'), "fetched`n")
+'@
+    $ffxLog = Join-Path $fixture 'scripts\fetch-ffx.log'
     $package = 'name = "larp-launcher"' + "`n" + 'version = "1.2.3"'
     Set-FixtureFile 'apps/larp/Cargo.toml' @'
 [package]
@@ -147,7 +167,8 @@ version = "1.2.3"
     # Ignore only the baseline files and outputs. New inputs must remain visible.
     $baseline = Get-ChildItem -LiteralPath $fixture -Recurse -File |
         ForEach-Object { $_.FullName.Substring($fixture.Length).Replace('\', '/') }
-    Set-FixtureFile '.git/info/exclude' (($baseline + '/dist/') -join "`n")
+    # target/ is ignored in the real checkout; the stand-in fetch writes there and logs its runs.
+    Set-FixtureFile '.git/info/exclude' (($baseline + '/dist/' + '/target/' + '/scripts/fetch-ffx.log') -join "`n")
     foreach ($i in 1..7) { Set-FixtureFile "launcher/src-tauri/icons/icon-$i.png" 'draft' }
     Set-FixtureFile 'dist/svice-Setup.exe' 'old installer'
     Set-FixtureFile 'dist/svice-win64.zip' 'old zip'
@@ -289,6 +310,10 @@ public class ManifestFixture {
                 Set-FixtureFile $metaFile ($meta | ConvertTo-Json)
                 if ($calls.Count -or [IO.File]::Exists($uiLog)) { throw 'PGO failure reached pnpm or Cargo.' }
                 Assert-PackageFailure 'Cannot run pnpm non-interactively' @{ AllowDirty = $true } -Fresh
+                # The first fresh build past the PGO checks fetched the missing FidelityFX SDK files.
+                if (-not [IO.File]::Exists($ffxLog) -or [IO.File]::ReadAllText($ffxLog) -cne "fetched`n") {
+                    throw 'A fresh build did not fetch the missing FidelityFX SDK files once.'
+                }
                 if ($calls.Count -or ((Get-Content -LiteralPath $uiLog) -join ',') -cne '--version true 0,pnpm --version true 0') {
                     throw 'Failed probes did not stop before install and Cargo.'
                 }
@@ -423,7 +448,7 @@ public class ManifestFixture {
         $reader = [IO.StreamReader]::new($archive.GetEntry('licenses/D3D12MA-NOTICES.txt').Open())
         try {
             $notices = $reader.ReadToEnd()
-            if (!$notices.StartsWith('fixture') -or !$notices.Contains($archivoLicense) -or
+            if (!$notices.StartsWith('fixture') -or !$notices.Contains($archivoLicense) -or !$notices.Contains($ffxLicense) -or
                 !$notices.Contains('NVIDIA Image Scaling (NIS)') -or
                 !$notices.EndsWith(($nisLicense -replace '(?m)^// ?', ''))) { throw 'Missing legacy updater notices.' }
         } finally { $reader.Dispose() }

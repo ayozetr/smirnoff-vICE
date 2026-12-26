@@ -44,5 +44,8 @@ jobs:
           $dxc = .\scripts\ci-dxc.ps1
           "DXC=$dxc" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           "LARP_DXIL=$(Join-Path (Split-Path $dxc) dxil.dll)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      # crates/larp-gpu/build.rs never downloads; this gives it the FidelityFX SDK files.
+      - name: Fetch FidelityFX SDK sources
+        run: .\scripts\fetch-ffx.ps1
       - name: Check runtime and launcher
         run: .\scripts\check.ps1

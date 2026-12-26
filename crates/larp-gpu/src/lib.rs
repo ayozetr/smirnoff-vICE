@@ -66,6 +66,7 @@ pub mod ffx;
 pub mod fsr;
 pub mod xess;
 pub mod xefg;
+mod fgcar;
 mod fsrfg;
 mod cache_gc;
 pub mod capture;

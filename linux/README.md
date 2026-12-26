@@ -103,7 +103,7 @@ bash linux/build.sh --check-deps
 bash linux/build.sh
 ```
 
-The dependency check reports the required Rust toolchain and target if missing. The executable goes to `target/x86_64-pc-windows-msvc/release/svice.exe`. Keep the same `CARGO_TARGET_DIR` if you override the Cargo output path. The build always puts compiled shaders in `target/shader-replace/`. Run the same setup and launch commands from the checkout root. Run `bash linux/tests/launcher.sh` for offline wrapper tests.
+The dependency check reports the required Rust toolchain and target if missing, and whether the FidelityFX SDK files for the FSR 3.1 frame generation fixes are present. The first build fetches them with `./linux/fetch-ffx.sh` (needs network; the Cargo build itself never downloads). Offline, it warns and builds `svice.exe` without those fixes. Run `./linux/fetch-ffx.sh` later and build again, or name an SDK checkout in `LARP_FFX_DIR` ([patches/README.md](../patches/README.md)). A plain `cargo xwin build` does not fetch: without the files it leaves the fixes out with a warning. The executable goes to `target/x86_64-pc-windows-msvc/release/svice.exe`. Keep the same `CARGO_TARGET_DIR` if you override the Cargo output path. The build always puts compiled shaders in `target/shader-replace/`. Run the same setup and launch commands from the checkout root. Run `bash linux/tests/launcher.sh` and `bash linux/tests/fetch-ffx.sh` for offline wrapper tests.
 
 ### Building the shared launcher
 
