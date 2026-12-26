@@ -81,6 +81,7 @@ pub(super) const MANAGED_LARP_ENV_KEYS: &[&str] = &[
     "LARP_XESS_FG",
     "LARP_MFG_UNLOCKER",
     "LARP_DLSS_PRESET",
+    "LARP_RR_PRESET",
     "LARP_DLSS_INT8",
     "LARP_DLSS_INT8_DIR",
     "LARP_DLSS_INT8_FG",
@@ -108,6 +109,7 @@ pub(super) const MANAGED_LARP_ENV_KEYS: &[&str] = &[
     "LARP_KEPT_MIPS_MB",
     "LARP_DSTORAGE_CACHE_GB",
     "LARP_SKIP_INTRO",
+    "LARP_DISPLAY",
 ];
 
 /// A `LARP_*` variable (its name in upper case) the launcher owns: cleared before each launch
@@ -496,6 +498,11 @@ fn build_for_adapter(
         return Ok(child);
     }
 
+    // Keep both hints for F10 toggles and frames where RR falls back to SR.
+    // Auto leaves the runtime's driver-aware choice intact. "default" asks NGX.
+    if launch.rr_preset != "auto" {
+        child.env("LARP_RR_PRESET", &launch.rr_preset);
+    }
     if launch.dlss_preset != DEFAULT {
         child.env("LARP_DLSS_PRESET", &launch.dlss_preset);
     }
@@ -592,6 +599,12 @@ fn build_for_adapter(
 
     if kind == Kind::Shaders {
         return Ok(child);
+    }
+    // The Linux launcher cannot list the displays, so it has no such choice.
+    if cfg!(windows)
+        && let Some(display) = crate::displays::launch_value(&launch.game_display)
+    {
+        child.env("LARP_DISPLAY", display);
     }
     ctx.play(&mut child, config);
     child.args(["--console", &launch.console]);
