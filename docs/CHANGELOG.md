@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- The Benchmark downloads VIrage from git.gtahub.st, VODKA's new release host. The old git.vodka.build address, which redirects there, is the fallback. The SHA-256 check is unchanged.
+- The Benchmark downloads VIrage v0.7.3 from VIrage's own release on GitHub, pinned to the SHA-256 in its SHA256SUMS. VODKA's hosts and its source-built 0.7.3.post1 package are gone. The first run downloads VIrage again.
 - When the game stops drawing frames for good, the thread stacks the stall watchdog prints now also go to `last-run.log`. Before, they went only to stderr, which some Proton builds lose (#14).
 
 ## 1.2.0 - VODKA v0.9.1 base

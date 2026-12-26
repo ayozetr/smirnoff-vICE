@@ -7,6 +7,7 @@ smirnoff-vICE is a modified version of VODKA v0.9.1, itself a fork of larp. Thir
 - **VODKA** and its contributors provided the source base for this project (v0.8.1, then v0.9.0 and v0.9.1).
 - Pull requests to VODKA by **HombaGay420** (#3844, #2680), **eth0ws** (#2769), **MarcosRiper** (#3952, #3944, #4122), **justlacia** (#4381), **ripsnortntear** (#3724), **notanhour** (#4239), **hodenbaer** (#3420, #4070), **felipe222** (#4257), **Hinterhaeltiger** (#3205), **troyhayes** (#2522), **rinsrevenge** (#3940), **60un** (#2868), **AAsobu** (#4460), **sanleesam** (#3782), **ESPNex** (#4412), **openmubr** (#4584), **VGLALALA** (#4573) and **Bungeetaco** (#4534) are included. [UPSTREAM.md](UPSTREAM.md) lists what each one does and what was left out.
 - **larp-gtx-edition**, by Ozan Balci (GPL-3.0), provided the VRAM tuning behind `LARP_TIGHT_RESERVE` and `LARP_KEPT_TRIM_LARGEST`.
+- **VIrage**, by VIrage-bench (GPL-3.0), is the Benchmark, downloaded from its own v0.7.3 release. [VIrage](https://github.com/VIrage-bench/VIrage).
 - **VIne-xmem**, by Tim van Oudheusden (GPL-3.0), provided the `GetAddrInfoExA` fallback.
 - **Saira Condensed** (Omnibus-Type) and **Barlow** (Jeremy Tribby), both SIL Open Font License 1.1, are the launcher's fonts.
 

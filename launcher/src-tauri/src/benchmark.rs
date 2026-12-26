@@ -24,22 +24,22 @@ use crate::{
     settings::{self, DEFAULT, SETTINGS, Values},
 };
 
-const VERSION: &str = "0.7.3.post1";
-const PACKAGE: &str = "virage-v0.7.3.post1-win-x64";
-// Built from audited VIrage v0.7.3 source (commit 051e97ea + shutdown/warmup fixes)
-// and hosted on VODKA's releases, now served from git.gtahub.st. The
-// git.vodka.build address, which redirects there, is the fallback. The
-// SHA-256 pin makes the host irrelevant to what runs; this project's
-// releases do not carry the package.
-const SHA256: &str = "6cf62eefc08fa4f4b754e2d645f490c2cffeb32c93f35244c0749e9d197d1423";
-const RELEASE: &str = "v0.9.0";
+const VERSION: &str = "0.7.3";
+const PACKAGE: &str = "virage-v0.7.3-win-x64";
+// VIrage's own release (VIrage-bench/VIrage, GPL-3.0). The SHA-256 is the one
+// in that release's SHA256SUMS; the pin makes the host irrelevant to what
+// runs. VODKA's source-built 0.7.3.post1 went with VODKA's release hosts.
+const SHA256: &str = "157326c0b9a89ea5d6f0e2a7c1322a75779559e3c521ba218e2f1e714ef6be3d";
 
-fn download_urls() -> [String; 2] {
-    let asset = format!("{PACKAGE}.zip");
-    [
-        format!("https://git.gtahub.st/skuza/vodka/releases/download/{RELEASE}/{asset}"),
-        format!("https://git.vodka.build/skuza/vodka/releases/download/{RELEASE}/{asset}"),
-    ]
+fn download_urls() -> [String; 1] {
+    [format!("https://github.com/VIrage-bench/VIrage/releases/download/v{VERSION}/{PACKAGE}.zip")]
+}
+
+#[test]
+fn the_package_is_virages_own_release() {
+    let [url] = download_urls();
+    assert!(url.starts_with("https://github.com/VIrage-bench/VIrage/releases/download/"));
+    assert!(url.ends_with(&format!("/v{VERSION}/{PACKAGE}.zip")));
 }
 const DISTURBED: &str = "Benchmark was disturbed by background load or window focus loss.";
 const DOWNLOAD_LIMIT: u64 = 256 * 1024 * 1024;
