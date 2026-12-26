@@ -4613,6 +4613,9 @@ fn create(
             }
         }
         let (device, selected, desc) = select(usage)?;
+        // Before the device reaches another thread (and Streamline): the hook
+        // rewrites the driver's method table, which then has no other caller.
+        crate::fgcar::prepare(&device);
         let adapter = selected.cast::<IDXGIAdapter3>().ok();
         let description = String::from_utf16_lossy(&desc.Description);
         let name = description.trim_end_matches('\0');

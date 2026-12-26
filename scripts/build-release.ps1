@@ -439,6 +439,23 @@ if ($SkipBuild) {
     & $dxc -help | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "DXC failed to start at '$dxc'." }
 
+    # larp-gpu's build compiles FSR frame generation's fixed passes from FidelityFX SDK files
+    # and builds without those fixes when they are missing; it never fetches. Fetch them first
+    # unless LARP_FFX_DIR names them, so a release always carries the fixes.
+    if (-not $env:LARP_FFX_DIR) {
+        $ffxStock = Join-Path $repo 'target\ffx-fg-v2.4.0\stock'
+        $ffxFiles = [regex]::Matches((Get-Content -Raw -LiteralPath (Join-Path $repo 'crates\larp-gpu\build.rs')),
+            '// sha256: [0-9a-f]{64}\s*\(\s*"([^"]+)"') | ForEach-Object { $_.Groups[1].Value }
+        if (@($ffxFiles).Count -eq 0) { throw 'crates\larp-gpu\build.rs: no FidelityFX SDK file list' }
+        $ffxMissing = @($ffxFiles | Where-Object {
+            -not (Test-Path -LiteralPath (Join-Path $ffxStock ($_ -replace '/', '\')) -PathType Leaf)
+        })
+        if ($ffxMissing.Count -gt 0) {
+            Write-Host "$($ffxMissing.Count) of $(@($ffxFiles).Count) FidelityFX SDK files missing: running scripts\fetch-ffx.ps1"
+            & (Join-Path $repo 'scripts\fetch-ffx.ps1')
+        }
+    }
+
     # Probe from the same folder and with the same non-interactive environment
     # as install/build. A pnpm shim on PATH can itself be backed by Corepack.
     $uiEnv = @{
@@ -717,6 +734,10 @@ try {
         $ofl = [IO.File]::ReadAllText((Join-Path $repo "launcher\src\fonts\$font-OFL.txt"))
         [IO.File]::AppendAllText($notices, "`r`n`r`n$($font -replace '-', ' ')`r`n`r`n$ofl")
     }
+    # The FSR 3.1 frame generation fixes' passes in svice.exe are compiled from
+    # MIT-licensed FidelityFX SDK files (patches/README.md).
+    $ffx = [IO.File]::ReadAllText((Join-Path $repo 'crates\larp-gpu\src\fgcar\FidelityFX-LICENSE.txt'))
+    [IO.File]::AppendAllText($notices, "`r`n`r`n$ffx")
     $nis = [IO.File]::ReadAllText((Join-Path $payload 'licenses/NIS-LICENSE.txt'))
     $nis = $nis -replace '(?m)^// ?', ''
     [IO.File]::AppendAllText($notices, "`r`n`r`nNVIDIA Image Scaling (NIS)`r`n`r`n$nis")
