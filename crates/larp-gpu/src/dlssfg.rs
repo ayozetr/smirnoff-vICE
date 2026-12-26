@@ -78,6 +78,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::{Acquire, Re
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
+use windows::Win32::Foundation::HWND;
 use windows::Win32::Graphics::Direct3D12::{
     D3D12_COMMAND_LIST_TYPE_DIRECT, D3D12_FENCE_FLAG_NONE, D3D12_HEAP_FLAG_NONE, D3D12_HEAP_PROPERTIES,
     D3D12_HEAP_TYPE_DEFAULT, D3D12_RESOURCE_DESC, D3D12_RESOURCE_DIMENSION_TEXTURE2D,
@@ -622,6 +623,8 @@ struct InputCopies {
     depth: ID3D12Resource,
     vectors: ID3D12Resource,
     made_for: [D3D12_RESOURCE_DESC; 2],
+    /// When a frame last took the pair (`crate::host::note_used`).
+    used: AtomicU64,
 }
 
 /// A frame's inputs, from its dispatch to its present.
@@ -632,6 +635,7 @@ struct Inputs {
     vectors_size: [u32; 2],
     vectors_scale: [f32; 2],
     jitter: [f32; 2],
+    /// The title's reset, where a cut is not ruled out ([`kept_reset`]).
     reset: bool,
     planes: [f32; 2],
     fov: f32,
@@ -648,6 +652,9 @@ struct Inputs {
 /// A slot with no references outside the pool is safe to write again.
 /// Sized with headroom for record-ahead lists, submitted inputs, and pacer/SL holds.
 const COPY_SLOTS: usize = 12;
+/// A pair no frame took for this long and this many frames is let go.
+const COPY_IDLE_MS: u64 = 10_000;
+const COPY_IDLE_FRAMES: u64 = 300;
 static COPIES: Mutex<Vec<Arc<InputCopies>>> = Mutex::new(Vec::new());
 
 pub(crate) fn input_counts() -> Option<[usize; 2]> {
@@ -674,6 +681,12 @@ fn copy_slot<T>(pool: &[Arc<T>], fits: impl Fn(&T) -> bool) -> Option<CopySlot> 
         }
     }
     idle.map(CopySlot::Replace).or_else(|| (pool.len() < COPY_SLOTS).then_some(CopySlot::New))
+}
+
+/// Takes the idle pairs that are `old` out of the pool: those a burst added
+/// and those of a render size no longer used.
+fn take_old<T>(pool: &mut Vec<Arc<T>>, old: impl Fn(&T) -> bool) -> smallvec::SmallVec<[Arc<T>; COPY_SLOTS]> {
+    pool.extract_if(.., |copies| Arc::strong_count(copies) == 1 && old(copies)).collect()
 }
 
 /// Inputs by title list until submission, or `None` if the upscale or
@@ -792,7 +805,17 @@ fn input_copies(epoch: u64, depth: &ID3D12Resource, vectors: &ID3D12Resource) ->
     // Arm before allocation, including reuse and failed or stale recordings.
     TRIM.store(true, Release);
     let replace = match copy_slot(&pool, |copies| copies.made_for == made_for)? {
-        CopySlot::Reuse(index) => return Some(pool[index].clone()),
+        CopySlot::Reuse(index) => {
+            let copies = pool[index].clone();
+            crate::host::note_used(&copies.used);
+            let old = take_old(&mut pool, |c| {
+                crate::host::long_ago(c.used.load(Relaxed), COPY_IDLE_MS, COPY_IDLE_FRAMES)
+            });
+            drop(pool);
+            // XeSS and Frame Warp hold the textures, not the pair: wait for the card.
+            old.into_iter().for_each(crate::host::retire);
+            return Some(copies);
+        }
         CopySlot::Replace(index) => Some(index),
         CopySlot::New => None,
     };
@@ -800,7 +823,9 @@ fn input_copies(epoch: u64, depth: &ID3D12Resource, vectors: &ID3D12Resource) ->
         depth: texture(&made_for[0], INPUT_REST)?,
         vectors: texture(&made_for[1], INPUT_REST)?,
         made_for,
+        used: AtomicU64::new(0),
     });
+    crate::host::note_used(&made.used);
     COPIES_MADE.fetch_add(1, Relaxed);
     tracing::debug!(
         depth = format_args!("{}x{} format {}", depth_key.0, depth_key.1, depth_key.2),
@@ -911,19 +936,26 @@ pub(crate) fn dispatched(list: &HostList, title_list: This, d: &Dispatched) {
     static SERIAL: AtomicU64 = AtomicU64::new(0);
     let nr_epoch = crate::dlss::nr::epoch();
     let serial = if nr_epoch == 0 { 0 } else { SERIAL.fetch_add(1, Relaxed) + 1 };
+    let camera = title_camera();
+    let pose = camera
+        .as_ref()
+        .and_then(|c| View::validated(c, d.planes, d.fov, d.depth_inverted))
+        .map(|v| v.pose());
+    let frame = crate::frame::current();
+    let before = held(&LAST_DISPATCH).replace((frame, pose));
     let inputs = Inputs {
         copies,
         render: d.render,
         vectors_size: if d.vectors_at_output { d.upscale } else { d.render },
-        vectors_scale: d.vectors_scale,
-        jitter: d.jitter,
-        reset: d.reset,
+        vectors_scale: sanitize_fg_scale(d.vectors_scale),
+        jitter: sanitize_fg_jitter(d.jitter),
+        reset: kept_reset(d.reset, before, frame, pose),
         planes: d.planes,
         fov: d.fov,
         depth_inverted: d.depth_inverted,
         vectors_jittered: d.vectors_jittered,
         vectors_at_output: d.vectors_at_output,
-        camera: title_camera(),
+        camera,
         consumed: consumed_input(),
         serial,
         nr_epoch,
@@ -933,6 +965,59 @@ pub(crate) fn dispatched(list: &HostList, title_list: This, d: &Dispatched) {
         (view, inputs.consumed)
     });
     pending_input(epoch, Some(title_list), Some(inputs), warp);
+}
+
+/// Replaces non-finite jitter components with `0.0` before passing them to FG.
+fn sanitize_fg_jitter(jitter: [f32; 2]) -> [f32; 2] {
+    jitter.map(|v| if v.is_finite() { v } else { 0.0 })
+}
+
+/// Replaces non-finite or zero motion-vector scales with `1.0` before FG.
+fn sanitize_fg_scale(scale: [f32; 2]) -> [f32; 2] {
+    scale.map(|v| if !v.is_finite() || v == 0.0 { 1.0 } else { v })
+}
+
+/// Where a camera stands, its back axis and its vertical field of view
+/// (radians): compared for discontinuous camera cuts (two back axes are as
+/// far apart as the forward ones).
+type Pose = ([f64; 3], [f64; 3], f64);
+
+/// Detects discontinuous camera cuts (teleports, huge rotation jumps, or abrupt FOV changes).
+fn is_camera_cut(
+    prev_pos: [f64; 3],
+    cur_pos: [f64; 3],
+    prev_fwd: [f64; 3],
+    cur_fwd: [f64; 3],
+    prev_fov: f64,
+    cur_fov: f64,
+) -> bool {
+    let dx = cur_pos[0] - prev_pos[0];
+    let dy = cur_pos[1] - prev_pos[1];
+    let dz = cur_pos[2] - prev_pos[2];
+    if dx * dx + dy * dy + dz * dz > 25.0 * 25.0 {
+        return true;
+    }
+    let cos_angle = prev_fwd[0] * cur_fwd[0] + prev_fwd[1] * cur_fwd[1] + prev_fwd[2] * cur_fwd[2];
+    if cos_angle < 0.707 {
+        return true;
+    }
+    (cur_fov - prev_fov).abs() > 0.25 * prev_fov
+}
+
+/// The title's frame ([`crate::frame::current`]) and camera at its last
+/// upscaler dispatch whose inputs were copied ([`kept_reset`]).
+static LAST_DISPATCH: Mutex<Option<(u64, Option<Pose>)>> = Mutex::new(None);
+
+/// Whether frame generation takes the reset the title asked with its
+/// upscaler dispatch. The title asks one with most of its upscales, cut or
+/// not, so it stands only where a cut is not ruled out: no dispatch the
+/// frame before, a camera not known, or a cut since that dispatch. The
+/// upscaler itself still takes every reset the title asks.
+fn kept_reset(asked: bool, before: Option<(u64, Option<Pose>)>, frame: u64, now: Option<Pose>) -> bool {
+    let (Some((then, Some(a))), Some(b)) = (before, now) else {
+        return asked;
+    };
+    asked && (frame > then.saturating_add(1) || is_camera_cut(a.0, b.0, a.1, b.1, a.2, b.2))
 }
 
 /// A miss replaces only this recording. An abandoned list cannot erase
@@ -1290,6 +1375,11 @@ impl View {
         let row = |i: usize, sign: f64| [0, 1, 2].map(|j| (self.to_world[i][j] * sign) as f32);
         [row(0, 1.0), row(1, 1.0), row(2, -1.0), row(3, 1.0)]
     }
+
+    fn pose(&self) -> Pose {
+        let row = |i: usize| [self.to_world[i][0], self.to_world[i][1], self.to_world[i][2]];
+        (row(3), row(2), f64::from(self.fov))
+    }
 }
 
 /// A list of ours and its allocator, and our fence's value behind its
@@ -1460,13 +1550,35 @@ fn cadence_due(previous: Option<Instant>, entered: Instant, step: Duration) -> I
     paced.clamp(entered + floor, ideal + step / 2)
 }
 
-fn focused_window(swap_chain: &IDXGISwapChain3) -> bool {
-    // SAFETY: query the live chain and compare window handles without taking focus.
-    unsafe {
-        swap_chain.GetHwnd().ok().is_none_or(|hwnd| {
-            let fg = windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow();
-            fg.0.is_null() || fg == hwnd
-        })
+fn swap_window(swap_chain: &IDXGISwapChain3) -> Option<HWND> {
+    // SAFETY: the presenter owns the live swap chain.
+    unsafe { swap_chain.GetHwnd() }.ok()
+}
+
+fn focused_window(window: Option<HWND>) -> bool {
+    window.is_none_or(|hwnd| {
+        // SAFETY: compare window handles without taking focus.
+        let fg = unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() };
+        fg.0.is_null() || fg == hwnd
+    })
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum DlssWindow {
+    Minimized,
+    Background,
+    Focused,
+    Regained,
+}
+
+fn dlss_window(was_focused: &AtomicBool, minimized: bool, focused: bool) -> DlssWindow {
+    if minimized || !focused {
+        was_focused.store(false, Relaxed);
+        if minimized { DlssWindow::Minimized } else { DlssWindow::Background }
+    } else if was_focused.load(Relaxed) {
+        DlssWindow::Focused
+    } else {
+        DlssWindow::Regained
     }
 }
 
@@ -1587,12 +1699,13 @@ impl Presenting {
     /// signals our fence behind it. False if there was no list or it did
     /// not run.
     fn run(&mut self, host: &Host, record: impl FnOnce(&ID3D12GraphicsCommandList)) -> bool {
-        self.run_if(host, record, |_| true)
+        self.run_if(host, true, record, |_| true)
     }
 
     fn run_if(
         &mut self,
         host: &Host,
+        over_picture: bool,
         record: impl FnOnce(&ID3D12GraphicsCommandList),
         submit: impl FnOnce(&Cadence) -> bool,
     ) -> bool {
@@ -1646,7 +1759,11 @@ impl Presenting {
             crate::host::fail(format_args!("{:?} signal exhausted at {}", self.owner, self.sent));
         };
         let submitted = time_hitch(HITCH_FG_SUBMIT, || {
-            host.run_own(&own.list, &self.fence, next)
+            if over_picture {
+                host.run_own_over_picture(&own.list, &self.fence, next)
+            } else {
+                host.run_own(&own.list, &self.fence, next)
+            }
         });
         if let Err(error) = submitted {
             crate::host::fail_hr(error.code(), format_args!("frame generation: a submitted list could not be tracked ({error})"));
@@ -1680,7 +1797,7 @@ impl Presenting {
         let whole = [pictures.made_for.0, pictures.made_for.1] == size;
         // The layer's panel over the picture, if one shows: its buffer.
         let mut panel = None;
-        let ran = self.run_if(host, |list| {
+        let ran = self.run_if(host, false, |list| {
             let mut state = D3D12_RESOURCE_STATE_PRESENT;
             let to = |state: &mut D3D12_RESOURCE_STATES, next: D3D12_RESOURCE_STATES| {
                 if *state != next {
@@ -2142,7 +2259,7 @@ pub(crate) fn present(
     }
     p.window = (window, format);
     TITLE_FRAMES.fetch_add(1, Relaxed);
-    let step = p.cadence.arrive(arrival, focused_window(swap_chain));
+    let step = p.cadence.arrive(arrival, focused_window(swap_window(swap_chain)));
     let inputs = take_submitted();
     // Why this frame is presented as it is, if it is.
     let aside = |p: &mut Presenting, counter: &AtomicU64| {
@@ -2570,6 +2687,7 @@ fn streamline_frame(
         *earlier = None;
         if SL_WAS_ON.swap(false, Relaxed) {
             tracing::info!(reason, "DLSS frame generation: paused for frame");
+            crate::host::settle_for_sync();
         }
         crate::streamline::dlssg(None, count, retain_when_off(Some(Generator::Dlss)));
         false
@@ -2578,6 +2696,18 @@ fn streamline_frame(
         RESERVED_EACH.store(0, Relaxed);
         off(earlier, &FAILED[Generator::Dlss.index()], reason)
     };
+    // A minimized swap chain has no visible frames to interpolate. Pause before
+    // tagging this frame and keep the DLSS resources for the first frame back.
+    static WAS_FOCUSED: AtomicBool = AtomicBool::new(true);
+    let window_handle = swap_window(swap_chain);
+    // SAFETY: IsIconic only queries the state of the swap chain's window.
+    let minimized = window_handle.is_some_and(|hwnd| unsafe {
+        windows::Win32::UI::WindowsAndMessaging::IsIconic(hwnd).as_bool()
+    });
+    let visibility = dlss_window(&WAS_FOCUSED, minimized, focused_window(window_handle));
+    if visibility == DlssWindow::Minimized {
+        return off(&mut earlier, &STEPPED_ASIDE, "minimized");
+    }
     if plain {
         return off(&mut earlier, &STEPPED_ASIDE, "plain");
     }
@@ -2594,19 +2724,13 @@ fn streamline_frame(
         }
         return failed(&mut earlier, "no_reflex");
     }
-    // Track window focus so Alt-Tabbing never permanently exhausts SL_STUCK_TRIES
-    // and regaining focus immediately re-arms Streamline DLSS-G.
-    let focused = focused_window(swap_chain);
-    static WAS_FOCUSED: AtomicBool = AtomicBool::new(true);
-    let focus_regained = focused && !WAS_FOCUSED.swap(true, Relaxed);
-    if !focused {
-        WAS_FOCUSED.store(false, Relaxed);
-    }
+    let focused = visibility != DlssWindow::Background;
+    let focus_regained = visibility == DlssWindow::Regained;
     if focus_regained {
         *earlier = None;
     }
     let [right, up, forward, position] = view.axes();
-    let scale = |v: f32| if v == 0.0 { 1.0 } else { v };
+    let scale = |v: f32| if !v.is_finite() || v == 0.0 { 1.0 } else { v };
     let mut constants = crate::streamline::Constants::default();
     constants.view_to_clip = single(&view.to_clip);
     constants.clip_to_view = single(&view.from_clip);
@@ -2815,6 +2939,9 @@ fn streamline_frame(
         result
     };
     let active_count = if focus_regained {
+        // A skipped frame cannot re-arm DLSS-G. Consume the transition only
+        // once tagging succeeded and we can actually issue the Off call.
+        WAS_FOCUSED.store(true, Relaxed);
         let Some(rearmed) = rearm(count, POST_REARM_GRACE) else {
             // Focus recovery already cleared the previous view and tried Off.
             // Do not send a second slDLSSGSetOptions on this frame (#227).
@@ -2837,7 +2964,7 @@ fn streamline_frame(
         };
         active
     };
-    SL_WAS_ON.store(true, Relaxed);
+    let resumed = !SL_WAS_ON.swap(true, Relaxed);
     if active_count != count {
         SL_EACH.store(active_count, Relaxed);
         GENERATED_EACH.store(active_count, Relaxed);
@@ -2916,9 +3043,9 @@ fn streamline_frame(
         STUCK.store(0, Relaxed);
         TRIES.store(0, Relaxed);
         *held(&LAST_RETRY) = None;
-    } else if !focused {
-        // While Alt-Tabbed / unfocused, DWM pauses DLSS-G frame pacing;
-        // never burn retry attempts while unfocused.
+    } else if resumed || !focused {
+        // DWM can pause pacing while unfocused. The first interval back from
+        // Off is also ineligible. Break the streak without resetting cooldown.
         STUCK.store(0, Relaxed);
     } else if TRIES.load(Relaxed) < SL_STUCK_TRIES {
         let stuck = STUCK.fetch_add(1, Relaxed) + 1;
@@ -3199,7 +3326,10 @@ mod tests {
         assert!(!retain_when_off(None));
     }
 
-    use super::{Arc, AtomicBool, COPY_SLOTS, CopySlot, continuous_interval, copy_slot, dlss_status, recent_presents};
+    use super::{
+        Arc, AtomicBool, AtomicU64, COPY_SLOTS, CopySlot, Relaxed, continuous_interval, copy_slot, dlss_status, recent_presents,
+        take_old,
+    };
 
     #[test]
     fn stopped_dlss_lists_wait_for_the_last_signal() {
@@ -3429,6 +3559,30 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn minimized_dlss_pauses_then_rearms_once_on_focus() {
+        use super::{DlssWindow::*, Relaxed, dlss_window};
+        let was_focused = AtomicBool::new(true);
+        let frame = |minimized, focused| dlss_window(&was_focused, minimized, focused);
+        assert_eq!(frame(false, true), Focused);
+        // GetForegroundWindow can transiently return null, which counts as focused.
+        for focus in [true, false, true] {
+            assert_eq!(frame(true, focus), Minimized);
+        }
+        // The first restored frame was skipped before it could re-arm.
+        assert_eq!(frame(false, true), Regained);
+        assert_eq!(frame(false, true), Regained);
+        was_focused.store(true, Relaxed);
+        assert_eq!(frame(false, true), Focused);
+        // A visible window on a second monitor can still generate while unfocused.
+        assert_eq!(frame(false, false), Background);
+        assert_eq!(frame(true, false), Minimized);
+        assert_eq!(frame(false, false), Background);
+        assert_eq!(frame(false, true), Regained);
+        was_focused.store(true, Relaxed);
+        assert_eq!(frame(false, true), Focused);
     }
 
     #[test]
@@ -3799,6 +3953,33 @@ mod tests {
     }
 
     #[test]
+    fn input_copy_pool_lets_unused_pairs_go() {
+        // (render size, frame last used)
+        type Pair = (u32, AtomicU64);
+        let pair = |size, used| Arc::new((size, AtomicU64::new(used)));
+        let old = |now: u64| move |p: &Pair| now - p.1.load(Relaxed) >= 300;
+        // A burst filled the pool at one size, then the size changed.
+        let mut pool: Vec<Arc<Pair>> = (0..9).map(|_| pair(1440, 0)).collect();
+        pool.extend((0..3).map(|_| pair(1080, 0)));
+        let held = pool[0].clone();
+        for frame in 1..=300 {
+            // Two frames in flight, each with a pair of its own.
+            let in_flight: Vec<_> = (0..2).map(|_| {
+                let Some(CopySlot::Reuse(at)) = copy_slot(&pool, |p| p.0 == 1080) else { panic!("no idle pair") };
+                pool[at].1.store(frame, Relaxed);
+                pool[at].clone()
+            }).collect();
+            let gone = take_old(&mut pool, old(frame));
+            assert_eq!(gone.len(), if frame == 300 { 9 } else { 0 });
+            drop(in_flight);
+        }
+        // The held pair stays whatever its age, and goes once it is free.
+        assert_eq!(pool.iter().map(|p| p.0).collect::<Vec<_>>(), [1440, 1080, 1080]);
+        drop(held);
+        assert_eq!(take_old(&mut pool, old(301)).len(), 1);
+    }
+
+    #[test]
     fn reflex_present_frame_marks_title_presents_and_skips_pacer() {
         // Title-thread Generated(0) and real_only Kept both pass mark_reflex=true;
         // background pacer and catch-up pass mark_reflex=false.
@@ -3815,6 +3996,37 @@ mod tests {
         // Occluded or failed base Present must never fabricate generated frames on F9.
         assert_eq!(super::shown_extra(false, 0, 2, true, 0, 1), 0);
         assert_eq!(super::shown_extra(false, 0, 1, true, 3, 2), 0);
+    }
+
+    #[test]
+    fn the_titles_reset_stands_only_where_a_cut_is_not_ruled_out() {
+        use super::{Pose, kept_reset};
+        let at = |x: f64| -> Pose { ([x, 0.0, 0.0], [0.0, 0.0, 1.0], 1.0) };
+        // The frame after, the camera a step on: dropped.
+        assert!(!kept_reset(true, Some((10, Some(at(0.0)))), 11, Some(at(0.5))));
+        // None where the title asked none, even across a cut.
+        assert!(!kept_reset(false, Some((10, Some(at(0.0)))), 11, Some(at(50.0))));
+        // A cut, a frame without a dispatch, a camera not known, no dispatch before.
+        assert!(kept_reset(true, Some((10, Some(at(0.0)))), 11, Some(at(50.0))));
+        assert!(kept_reset(true, Some((10, Some(at(0.0)))), 12, Some(at(0.5))));
+        assert!(kept_reset(true, Some((10, None)), 11, Some(at(0.5))));
+        assert!(kept_reset(true, Some((10, Some(at(0.0)))), 11, None));
+        assert!(kept_reset(true, None, 11, Some(at(0.5))));
+        // A turn past 45 degrees, or the field of view a quarter wider.
+        let turned: Pose = ([0.0; 3], [0.0, 0.0, -1.0], 1.0);
+        assert!(kept_reset(true, Some((10, Some(at(0.0)))), 11, Some(turned)));
+        let zoomed: Pose = ([0.0; 3], [0.0, 0.0, 1.0], 1.3);
+        assert!(kept_reset(true, Some((10, Some(at(0.0)))), 11, Some(zoomed)));
+    }
+
+    #[test]
+    fn fg_input_sanitizers_guard_non_finite_jitter_and_motion_scale() {
+        use super::{sanitize_fg_jitter, sanitize_fg_scale};
+        assert_eq!(sanitize_fg_jitter([0.25, -0.5]), [0.25, -0.5]);
+        assert_eq!(sanitize_fg_jitter([f32::NAN, f32::INFINITY]), [0.0, 0.0]);
+        assert_eq!(sanitize_fg_scale([-1280.0, 720.0]), [-1280.0, 720.0]);
+        assert_eq!(sanitize_fg_scale([0.0, f32::NAN]), [1.0, 1.0]);
+        assert_eq!(sanitize_fg_scale([f32::NEG_INFINITY, 1.0]), [1.0, 1.0]);
     }
 }
 

@@ -86,16 +86,13 @@ pub(super) fn submit(frame: u64) {
                     return;
                 }
                 if KEPT_BYTES.load(Relaxed) != 0 {
-                    let Some(mut guard) = Caller::Worker.acquire_write(&MIPS) else {
+                    let Some(guard) = Caller::Worker.acquire_write(&MIPS) else {
                         return;
                     };
                     if LAST_TRIM.swap(frame, Relaxed) == frame {
                         return;
                     }
-                    if let Some(m) = guard.as_mut() {
-                        m.store.trim();
-                        sync_kept_bytes(m);
-                    }
+                    trim_locked(&MIPS, guard);
                 } else if LAST_TRIM.swap(frame, Relaxed) == frame {
                     return;
                 }
@@ -219,8 +216,38 @@ fn users_all_shown(store: &Store, g: &Group) -> bool {
     }
 }
 
+/// Index one allocator page before taking the handles lock. Each bit is
+/// the original rank, which also indexes the pool revisions. Check full
+/// heap IDs in rank order so collisions cannot change the chosen heap.
+fn sparse_rank(sparse: &[u64]) -> impl Fn(u64) -> Option<usize> + '_ {
+    use std::hash::BuildHasher;
+
+    let bucket = |heap: u64| FastHash::new().hash_one(heap) as usize % COMPACT_HEAPS;
+    let mut ranks = [0u64; COMPACT_HEAPS];
+    let indexed = sparse.len() <= u64::BITS as usize;
+    if indexed {
+        for (position, &heap) in sparse.iter().enumerate() {
+            ranks[bucket(heap)] |= 1u64 << position;
+        }
+    }
+    move |heap| {
+        if !indexed {
+            return sparse.iter().position(|&h| h == heap);
+        }
+        let mut mask = ranks[bucket(heap)];
+        while mask != 0 {
+            let position = mask.trailing_zeros() as usize;
+            if sparse[position] == heap {
+                return Some(position);
+            }
+            mask &= mask - 1;
+        }
+        None
+    }
+}
+
 fn candidates(lock: &RwLock<Option<Mips>>, sparse: &[u64], caller: Caller) -> Option<Vec<Group>> {
-    let rank = |heap: u64| sparse.iter().position(|&h| h == heap);
+    let rank = sparse_rank(sparse);
     let mut guard = caller.acquire_read(lock)?;
     let has_sparse_kept = guard.as_ref().is_some_and(|m| {
         !m.store.kept.is_empty()
@@ -231,17 +258,9 @@ fn candidates(lock: &RwLock<Option<Mips>>, sparse: &[u64], caller: Caller) -> Op
     });
     if has_sparse_kept {
         drop(guard);
-        let mut write = caller.acquire_write(lock)?;
-        if let Some(m) = write.as_mut() {
-            let dropped = m
-                .store
-                .drop_where(crate::frame::current(), |s| rank(s.hosted.heap()).is_some());
-            COMPACTED[2].fetch_add(dropped, Relaxed);
-            if std::ptr::eq(lock, &MIPS) {
-                sync_kept_bytes(m);
-            }
-        }
-        drop(write);
+        // The last reference can retire a resource synchronously. Release
+        // it between locks so storage can look up destinations and land reads.
+        drop(take_sparse_kept(lock, caller, |s| rank(s.hosted.heap()).is_some())?);
         guard = caller.acquire_read(lock)?;
     }
     let m = guard.as_ref()?;
@@ -289,6 +308,23 @@ fn candidates(lock: &RwLock<Option<Mips>>, sparse: &[u64], caller: Caller) -> Op
     Some(order)
 }
 
+// Recheck under the write lock. A texture may have gained a user
+// since the shared scan, or another kept texture may now occupy its heap.
+fn take_sparse_kept(
+    lock: &RwLock<Option<Mips>>,
+    caller: Caller,
+    which: impl Fn(&Stored) -> bool,
+) -> Option<Vec<Arc<Hosted>>> {
+    let mut write = caller.acquire_write(lock)?;
+    let m = write.as_mut()?;
+    let removed = m.store.take_where(crate::frame::current(), which);
+    COMPACTED[2].fetch_add(removed.len() as u64, Relaxed);
+    if std::ptr::eq(lock, &MIPS) {
+        sync_kept_bytes(m);
+    }
+    Some(removed)
+}
+
 enum Attempt {
     Skip,
     Refused,
@@ -320,9 +356,10 @@ struct Refusals {
     // (heap, hosted identity) -> (pool revision, retry frame). At most
     // four additions per frame, retained for at most sixteen frames.
     seen: HashMap<(u64, usize), (u64, u64)>,
-    // A visit to another allocator page must not erase the continuation
-    // for this one. Each cursor holds only numeric identities.
-    resume_after: Vec<Option<(u64, usize)>>,
+    // Pressure can change which placements succeed. Keep a position per
+    // page and pressure state so alternating states each reach the tail.
+    // Only numeric identities are retained, never texture references.
+    resume_after: HashMap<(usize, Pressure), (u64, usize)>,
 }
 
 /// Per-pass compaction work slice. When VRAM is healthy (`!over_target` and
@@ -394,18 +431,14 @@ impl Refusals {
     ) -> Vec<Placement> {
         if self.pressure != sparse.pressure {
             self.seen.clear();
-            self.resume_after.clear();
             self.pressure = sparse.pressure;
         }
         self.seen.retain(|_, &mut (_, retry)| retry > frame);
         let identity = |group: &Group| (group.hosted.heap(), Arc::as_ptr(&group.hosted) as usize);
         // If the prefix is larger than the retry window (or mutates
         // every frame), expiring the oldest refusals could starve the tail.
-        if self.resume_after.len() <= sparse.page {
-            self.resume_after.resize(sparse.page + 1, None);
-        }
-        let cursor = &mut self.resume_after[sparse.page];
-        if let Some(last) = cursor.take()
+        let page = (sparse.page, sparse.pressure);
+        if let Some(last) = self.resume_after.remove(&page)
             && let Some(i) = order.iter().position(|group| identity(group) == last)
         {
             order.rotate_left(i + 1);
@@ -423,9 +456,6 @@ impl Refusals {
                 Err(reason) => {
                     failures += 1;
                     last_refused = Some(key);
-                    if failures == COMPACT_MOST_REFUSED {
-                        *cursor = Some(key);
-                    }
                     let delay = reason.retry_after();
                     if delay != 0 {
                         self.seen.insert(key, (revision, frame.saturating_add(delay)));
@@ -435,9 +465,10 @@ impl Refusals {
             }
         });
         if let Some(key) = last_refused
-            && limits.deadline.is_some_and(|deadline| std::time::Instant::now() >= deadline)
+            && (failures == COMPACT_MOST_REFUSED
+                || limits.deadline.is_some_and(|deadline| std::time::Instant::now() >= deadline))
         {
-            *cursor = Some(key);
+            self.resume_after.insert(page, key);
         }
         placed
     }
@@ -644,6 +675,33 @@ mod refusal_tests {
         let placed = history.place(groups(&sources), &sparse, 2, attempt);
         assert_eq!(placed.len(), 1);
         assert_eq!(placed[0].source.hosted.heap(), 5);
+    }
+
+    #[test]
+    fn alternating_pressure_keeps_separate_positions_on_the_same_page() {
+        let mut history = Refusals::default();
+        let mut sparse = snapshot(&[1, 2, 3, 4, 5]);
+        let sources = sparse.ids.iter().copied().map(Hosted::for_compaction_test).collect::<Vec<_>>();
+        for frame in 0..4 {
+            sparse.pressure.over_target = frame % 2 == 1;
+            let mut tried = Vec::new();
+            let placed = history.place(groups(&sources), &sparse, frame, |h| {
+                tried.push(h.heap());
+                if h.heap() == 5 && sparse.pressure.over_target {
+                    Ok(Attempt::Placed(Hosted::for_compaction_test(6), 1, 4096))
+                } else {
+                    Err(Refusal::NoFit)
+                }
+            });
+            // Each state gets its own first pass. Both must reach the tail
+            // on their next visit, even if only one can place it.
+            if frame < 2 {
+                assert_eq!(tried, [1, 2, 3, 4]);
+            } else {
+                assert_eq!(tried[0], 5);
+            }
+            assert_eq!(placed.len(), usize::from(frame == 3));
+        }
     }
 
     #[test]
