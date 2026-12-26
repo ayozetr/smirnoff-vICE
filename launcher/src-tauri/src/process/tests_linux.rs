@@ -245,7 +245,7 @@ fn native_argv_environment_checks_and_fallback() {
                         r"Z:\run\media\test\fsr",
                         "40",
                         "0.6666666666666666",
-                        "off",
+                        "",
                         "custom",
                         "7"
                     ]
@@ -344,9 +344,10 @@ fn host_signal_and_exit_do_not_claim_guest_crashes() {
             compatibility_mode: false,
             diagnostics: Diagnostics::default(),
         };
-        let (message, startup, crash) =
+        let (message, hardware, startup, crash) =
             diagnose_exit(Kind::Play, &report, t.path(), t.path(), None);
         assert!(message.contains(label));
+        assert!(hardware.is_none());
         assert!(startup.is_none());
         assert!(crash.is_none());
     }
@@ -391,7 +392,7 @@ fn linux_recovers_truncated_guest_codes_and_proton_file_logs_without_claiming_st
         diagnostics: Diagnostics::default(),
     };
     assert!(baseline.harvest(Kind::Play, &mut host_fail).is_empty());
-    let (msg, startup, crash) = diagnose_exit(Kind::Play, &host_fail, dir.path(), &data, None);
+    let (msg, _, startup, crash) = diagnose_exit(Kind::Play, &host_fail, dir.path(), &data, None);
     assert!(msg.contains("runner exited"), "{msg}");
     assert!(startup.is_none() && crash.is_none());
 
@@ -426,7 +427,7 @@ fn linux_recovers_truncated_guest_codes_and_proton_file_logs_without_claiming_st
     );
     let forwarded = baseline.harvest(Kind::Play, &mut watchdog);
     assert!(!forwarded.is_empty());
-    let (msg, startup, crash) =
+    let (msg, _, startup, crash) =
         diagnose_exit(Kind::Play, &watchdog, dir.path(), &data, Some(0x10de));
     // v0.9.1 shows the watchdog card's own message.
     assert!(msg.contains("timed out waiting for a frame"), "{msg}");
@@ -453,7 +454,7 @@ fn linux_recovers_truncated_guest_codes_and_proton_file_logs_without_claiming_st
         diagnostics: Diagnostics::default(),
     };
     baseline.harvest(Kind::Play, &mut gpu_hang);
-    let (msg, _, crash) = diagnose_exit(Kind::Play, &gpu_hang, dir.path(), &data, Some(0x10de));
+    let (msg, _, _, crash) = diagnose_exit(Kind::Play, &gpu_hang, dir.path(), &data, Some(0x10de));
     assert!(msg.contains("DXGI_ERROR_DEVICE_HUNG (0x887A0006)"), "{msg}");
     assert_eq!(crash.unwrap().id, "gpu");
 
@@ -471,7 +472,7 @@ fn linux_recovers_truncated_guest_codes_and_proton_file_logs_without_claiming_st
         compatibility_mode: false,
         diagnostics: import_diag,
     };
-    let (msg, _, crash) = diagnose_exit(Kind::Play, &import_report, dir.path(), &data, None);
+    let (msg, _, _, crash) = diagnose_exit(Kind::Play, &import_report, dir.path(), &data, None);
     assert!(msg.contains("libHttpClient.GDK.dll!HCInitialize"), "{msg}");
     assert_eq!(crash.unwrap().id, "http-init");
 
@@ -493,7 +494,7 @@ fn linux_recovers_truncated_guest_codes_and_proton_file_logs_without_claiming_st
         compatibility_mode: false,
         diagnostics: panic_diag,
     };
-    let (msg, _, crash) = diagnose_exit(Kind::Play, &panic_report, dir.path(), &data, None);
+    let (msg, _, _, crash) = diagnose_exit(Kind::Play, &panic_report, dir.path(), &data, None);
     assert!(msg.contains("internal VODKA error"), "{msg}");
     assert_eq!(crash.unwrap().id, "panic");
 
@@ -515,7 +516,7 @@ fn linux_recovers_truncated_guest_codes_and_proton_file_logs_without_claiming_st
         diagnostics: Diagnostics::default(),
     };
     baseline.harvest(Kind::Play, &mut sdk_err);
-    let (_, startup, crash) = diagnose_exit(Kind::Play, &sdk_err, dir.path(), &data, None);
+    let (_, _, startup, crash) = diagnose_exit(Kind::Play, &sdk_err, dir.path(), &data, None);
     assert_eq!(startup, Some(StartupError::Agility));
     assert_eq!(crash.unwrap().id, "agility");
 
@@ -535,7 +536,7 @@ fn linux_recovers_truncated_guest_codes_and_proton_file_logs_without_claiming_st
         diagnostics: Diagnostics::default(),
     };
     baseline.harvest(Kind::Play, &mut dxr_err);
-    let (msg, _, crash) = diagnose_exit(Kind::Play, &dxr_err, dir.path(), &data, None);
+    let (msg, _, _, crash) = diagnose_exit(Kind::Play, &dxr_err, dir.path(), &data, None);
     assert!(msg.contains("Unsupported GPU (exit 78)"), "{msg}");
     assert_eq!(crash.unwrap().id, "dxr");
 
@@ -553,7 +554,7 @@ fn linux_recovers_truncated_guest_codes_and_proton_file_logs_without_claiming_st
         diagnostics: Diagnostics::default(),
     };
     assert!(sym_baseline.harvest(Kind::Play, &mut sym_report).is_empty());
-    let (msg, _, crash) = diagnose_exit(Kind::Play, &sym_report, dir.path(), &data, None);
+    let (msg, _, _, crash) = diagnose_exit(Kind::Play, &sym_report, dir.path(), &data, None);
     assert!(msg.contains("runner exited"), "{msg}");
     assert!(crash.is_none());
 
@@ -573,7 +574,7 @@ fn linux_recovers_truncated_guest_codes_and_proton_file_logs_without_claiming_st
         diagnostics: Diagnostics::default(),
     };
     prep_baseline.harvest(Kind::Shaders, &mut prep_report);
-    let (msg, _, _) = diagnose_exit(Kind::Shaders, &prep_report, dir.path(), &data, Some(0x1002));
+    let (msg, _, _, _) = diagnose_exit(Kind::Shaders, &prep_report, dir.path(), &data, Some(0x1002));
     assert!(msg.contains("AMD shader compiler crashed"), "{msg}");
 }
 
