@@ -78,6 +78,13 @@ pub(crate) struct Options {
     pub automatic: std::collections::BTreeMap<String, PathBuf>,
     /// Only setting identifiers listed below. Missing means inherit.
     pub pins: Values,
+    /// Earlier versions pinned frame generation to Off by themselves, which locked
+    /// the setting. Missing in their files, so that [`Options::unlock`] runs once.
+    #[serde(default = "unset")]
+    pub frame_generation_unlocked: bool,
+}
+fn unset() -> bool {
+    false
 }
 impl Default for Options {
     fn default() -> Self {
@@ -91,7 +98,8 @@ impl Default for Options {
             fsr: Default::default(),
             game_file: Default::default(),
             automatic: Default::default(),
-            pins: Values::from([("frame_generation".into(), "off".into())]),
+            pins: Values::new(),
+            frame_generation_unlocked: true,
         }
     }
 }
@@ -104,6 +112,17 @@ pub(super) const PIN_KEYS: [&str; 5] = [
     "frame_generation",
 ];
 impl Options {
+    /// Take back the pin that nobody chose. Frame generation is off by default without it.
+    pub(crate) fn unlock(&mut self) -> bool {
+        let changed = !self.frame_generation_unlocked;
+        if !self.frame_generation_unlocked
+            && self.pins.get("frame_generation").is_some_and(|v| v == "off")
+        {
+            self.pins.remove("frame_generation");
+        }
+        self.frame_generation_unlocked = true;
+        changed
+    }
     pub(crate) fn overrides(&self) -> Result<Vec<(&'static str, String)>> {
         self.pins
             .iter()
@@ -385,6 +404,7 @@ mod tests {
             ]
             .into(),
         );
+        config.linux.pins.insert("frame_generation".into(), "off".into());
         let ctx = LaunchContext::resolve(&mut config, env, install).unwrap();
         assert_eq!(
             ctx.inherited("LARP_STREAMLINE_DIR"),
@@ -394,7 +414,7 @@ mod tests {
             ctx.inherited("LARP_FRAME_GENERATOR"),
             Some(OsStr::new("dlss"))
         );
-        // The default Linux pin takes precedence over an inherited multiplier.
+        // A Linux pin takes precedence over an inherited multiplier.
         assert_eq!(
             ctx.inherited("LARP_FRAME_GENERATION"),
             Some(OsStr::new("off"))
@@ -411,5 +431,24 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn frame_generation_is_not_locked_unless_the_player_locks_it() {
+        assert!(Options::default().pins.is_empty());
+        let read = |text: &str| {
+            let mut options: Options = serde_json::from_str(text).unwrap();
+            options.unlock();
+            options
+        };
+        // Written by an earlier version on its own.
+        let old = read(r#"{"runner":"wine","pins":{"frame_generation":"off","frame_rate":"60"}}"#);
+        assert_eq!(old.pins, Values::from([("frame_rate".into(), "60".into())]));
+        // Chosen since, or another value: kept.
+        let chosen = r#"{"pins":{"frame_generation":"off"},"frameGenerationUnlocked":true}"#;
+        assert_eq!(read(chosen).pins.len(), 1);
+        assert_eq!(read(r#"{"pins":{"frame_generation":"2x"}}"#).pins.len(), 1);
+        let saved = serde_json::to_string(&old).unwrap();
+        assert!(saved.contains(r#""frameGenerationUnlocked":true"#));
     }
 }
