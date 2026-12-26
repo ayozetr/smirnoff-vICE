@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.0 - VODKA v0.9.2 base
 
 smirnoff-vICE now builds on VODKA v0.9.2, with the fixes Vodka Continued gathered after it and a few from Tequila. Our own changes stay on top.
 
