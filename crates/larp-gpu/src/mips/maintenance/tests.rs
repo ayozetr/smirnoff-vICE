@@ -188,6 +188,35 @@ fn blocked_driver_does_not_hold_handles_and_split_drain_can_retry_a_busy_batch()
 }
 
 #[test]
+fn sparse_retirement_keeps_the_last_reference_until_after_unlock() {
+    let mut m = Mips::default();
+    let texture = Hosted::for_compaction_test(7);
+    let weak = Arc::downgrade(&texture);
+    m.store.by_name.insert(NAME, Stored {
+        hosted: texture,
+        key: [0; 14],
+        users: 0,
+        since: 1,
+        bytes: 65536,
+        hashes: None,
+    });
+    m.store.kept.insert(1, NAME);
+    m.store.kept_bytes = 65536;
+    let lock = RwLock::new(Some(m));
+    let removed = take_sparse_kept(&lock, Caller::Worker, |s| s.hosted.heap() == 7).unwrap();
+    {
+        let guard = lock.try_write().expect("storage can land before retirement");
+        let store = &guard.as_ref().unwrap().store;
+        assert!(store.by_name.is_empty() && store.kept.is_empty());
+        assert_eq!(store.kept_bytes, 0);
+        assert_eq!(store.going.front().unwrap().2, 65536);
+        assert_eq!(weak.strong_count(), 1);
+    }
+    drop(removed);
+    assert!(weak.upgrade().is_none());
+}
+
+#[test]
 fn worker_completes_its_scan_after_contention_while_submission_skips_it() {
     let (m, _, _) = fixture(1, true);
     let lock = RwLock::new(Some(m));
@@ -290,4 +319,52 @@ fn per_look_limits_include_abandoned_placements_but_exclude_unsupported_formats(
         .is_empty()
     );
     assert_eq!(tries, 6 + COMPACT_MOST_REFUSED);
+}
+
+#[test]
+fn sparse_ranks_match_the_first_full_heap_id_on_every_page_size() {
+    let ids: Vec<u64> = (0..=COMPACT_HEAPS)
+        .map(|i| 0x1_0000_0000 + ((i * 37) % (COMPACT_HEAPS + 1)) as u64 * 4096)
+        .collect();
+    for len in 0..=ids.len() {
+        let page = &ids[..len];
+        let rank = sparse_rank(page);
+        for heap in ids.iter().copied().chain([0, u64::MAX]) {
+            assert_eq!(rank(heap), page.iter().position(|&id| id == heap));
+        }
+    }
+}
+
+#[test]
+fn sparse_rank_checks_collisions_and_preserves_the_first_match() {
+    use std::hash::BuildHasher;
+
+    let bucket = |heap: u64| FastHash::new().hash_one(heap) as usize % COMPACT_HEAPS;
+    let mut same = (1u64..=65_536).filter(|&id| bucket(id) == bucket(1));
+    let mut page: Vec<_> = same.by_ref().take(COMPACT_HEAPS).collect();
+    let missing = same.next().unwrap();
+    page[1] = page[0];
+    let rank = sparse_rank(&page);
+    assert_eq!(rank(page[1]), Some(0));
+    assert_eq!(rank(missing), None);
+    assert_eq!(rank(page[COMPACT_HEAPS - 1]), Some(COMPACT_HEAPS - 1));
+}
+
+#[test]
+fn last_sparse_heap_keeps_its_allocator_rank_for_every_alias() {
+    let (m, source, handles) = fixture(3, false);
+    let lock = RwLock::new(Some(m));
+    let mut heaps: Vec<_> = (100..100 + COMPACT_HEAPS as u64).collect();
+    for caller in [Caller::Worker, Caller::Submission] {
+        assert!(candidates(&lock, &heaps, caller).unwrap().is_empty());
+    }
+    heaps[COMPACT_HEAPS - 1] = source.heap();
+    for caller in [Caller::Worker, Caller::Submission] {
+        let order = candidates(&lock, &heaps, caller).unwrap();
+        assert_eq!(order.len(), 1);
+        assert_eq!(order[0].rank, COMPACT_HEAPS - 1);
+        assert!(Arc::ptr_eq(&order[0].hosted, &source));
+        let found: Vec<_> = order[0].handles.iter().map(|m| m.handle).collect();
+        assert_eq!(found, handles);
+    }
 }

@@ -53,6 +53,15 @@ use windows::core::PCSTR;
 use super::Shader;
 use super::host::GraphicsState;
 
+impl Shader {
+    /// The title's name of the program, as its container holds it. Here and not
+    /// in `pipeline.rs`: that file's text keys the kept inline variants
+    /// (`inline_v2::legacy_pass`).
+    pub(crate) fn title_name(&self) -> Option<&str> {
+        crate::cullfirst::program_name(&self.container)
+    }
+}
+
 const FILE: &str = "created-pipelines.bin";
 const TAG: &[u8; 8] = b"VICPSOS1";
 /// The containers of the listed creations' shaders, each behind its length.

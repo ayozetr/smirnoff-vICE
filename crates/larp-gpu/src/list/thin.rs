@@ -75,11 +75,8 @@ pub(crate) fn on() -> bool {
         let asked = std::env::var("LARP_DEFER_LISTS").ok().map(|v| v.trim().to_ascii_lowercase());
         let auto = asked.as_deref() == Some("auto");
         // Default ON in VODKA (benchmarked +6.8% city FPS, 100% GPU util); opt out via `LARP_DEFER_LISTS=0`/`off`.
-        let enabled = match asked.as_deref() {
-            Some("0" | "off" | "false" | "no") => false,
-            _ => true,
-        };
-        if !enabled {
+        if let Some(line) = switched_off(asked.as_deref()) {
+            tracing::info!("{line}");
             return false;
         }
         // Asked for but no host device yet: said, so a tester does not take a run without it
@@ -92,6 +89,31 @@ pub(crate) fn on() -> bool {
         start();
         true
     })
+}
+
+/// The log line for a run whose `LARP_DEFER_LISTS` (lower case) turns
+/// deferred lists off, `None` when they stay on. Said, since the line
+/// [`start`] logs names `LARP_DEFER_LISTS=1` whatever was asked for: without
+/// this one a tester cannot tell `0` arrived.
+fn switched_off(asked: Option<&str>) -> Option<String> {
+    let value = asked.filter(|v| matches!(*v, "0" | "off" | "false" | "no"))?;
+    Some(format!("deferred lists: off (LARP_DEFER_LISTS={value}), list calls are recorded on the title's own threads"))
+}
+
+#[cfg(test)]
+mod switch_tests {
+    use super::switched_off;
+
+    #[test]
+    fn a_run_without_deferred_lists_says_so() {
+        for off in ["0", "off", "false", "no"] {
+            let line = switched_off(Some(off)).expect("turned off");
+            assert!(line.starts_with("deferred lists: off") && line.contains(&format!("LARP_DEFER_LISTS={off})")), "{line}");
+        }
+        for on in [None, Some(""), Some("1"), Some("auto"), Some("on")] {
+            assert_eq!(switched_off(on), None, "{on:?}");
+        }
+    }
 }
 
 mod adapt;
@@ -1403,6 +1425,11 @@ pub(crate) struct DetileQueued {
 }
 
 impl DetileQueued {
+    #[cfg(test)]
+    pub(crate) fn pending_for_test() -> Option<usize> {
+        stream_enabled().then(|| stream().detiles.load(Acquire))
+    }
+
     pub(crate) fn new() -> Self {
         let bus = stream();
         if stream_enabled() && matches!(bus.detiles.fetch_add(1, AcqRel), 0 | 3 | 7 | 11 | 23) {
@@ -2404,6 +2431,20 @@ fn wake_on(work: &Condvar, wake_count: usize) {
     }
 }
 
+// Immediate submissions time the batch from close. Submit-ahead starts
+// timing on the finishing thread, after the title thread closed the lists.
+fn submission_trace_us(
+    includes_close: bool,
+    total: u64,
+    closed: u64,
+    inline: u64,
+    sleep: u64,
+) -> (u64, Option<u64>, u64) {
+    let (in_window, earlier) = if includes_close { (closed, None) } else { (0, Some(closed)) };
+    let other = total.saturating_sub(in_window).saturating_sub(inline).saturating_sub(sleep);
+    (in_window, earlier, other)
+}
+
 /// Optional per-submission wall times. Worker activity can overlap every
 /// interval. This cannot by itself attribute time to the GPU or driver.
 fn trace_us() -> u64 {
@@ -2886,6 +2927,7 @@ impl Recording {
 
     /// Translates what there is. Combines recording the previous chunk's
     /// completion with taking the next chunk under a single `self.inner` lock.
+    #[inline(never)]
     fn run_inner(self: &Arc<Self>, worker: bool, mut active: Option<&mut ActiveWorker>) -> Option<Arc<Self>> {
         let slot = active.as_ref().map(|worker| worker.slot);
         let mode = priority_mode();
@@ -3503,6 +3545,16 @@ fn prefix_flush() -> bool {
     *ENABLED.get_or_init(|| default_on_flag(std::env::var("LARP_THIN_PREFIX_FLUSH").ok().as_deref()))
 }
 
+/// Workers can finish lists while the batch closes or waits its turn.
+/// Keep every submission slot, but skip completed ends before sorting and
+/// ranking a burst. The usual all-live case checks just the two ends.
+fn promotion_window(pending: &mut [Arc<Recording>]) -> &mut [Arc<Recording>] {
+    let start = pending.iter().position(|r| !r.done()).unwrap_or(pending.len());
+    let rest = &mut pending[start..];
+    let end = rest.iter().rposition(|r| !r.done()).map_or(0, |i| i + 1);
+    &mut rest[..end]
+}
+
 // Adapted from Tequila v0.2.0. Only reorder translation work, never the
 // submission slots. Cache each key once as workers advance during the sort.
 fn promote_pending(
@@ -3530,10 +3582,14 @@ fn promote_pending_under(
     let wake = |ready: &ReadyQueue, promoted: usize| {
         if reserve.constrained() { ready.takers(room) } else { promoted.min(ready.idle) }
     };
+    // Choose the queue algorithm before trimming. Even a small remainder
+    // of a burst gets one queue walk under READY.
+    let burst = pending.len() >= 16;
+    let pending = if burst { promotion_window(pending) } else { pending };
     if pending.len() > 1 && (by_size || pending.iter().any(|r| r.kind != 0)) {
         pending.sort_by_cached_key(|r| std::cmp::Reverse(work_key(r, by_size)));
     }
-    if pending.len() >= 16 {
+    if burst && !pending.is_empty() {
         // Pending holds the pointers live. Rank duplicates by their first slot.
         let mut ranks = crate::host::FastMap::default();
         ranks.reserve(pending.len());
@@ -4377,10 +4433,11 @@ impl Batch {
         let total_us = (thin_t0.elapsed().as_micros() as u64).saturating_sub(send_us);
         crate::host::note_hitch_us(crate::host::HITCH_THIN_WAIT, total_us);
         if threshold != 0 && total_us >= threshold {
+            let (closed_us, earlier_close_us, other_us) =
+                submission_trace_us(steal, total_us, closed_us, inline_us, sleep_us);
             tracing::info!(
                 total_us, closed_us, inline_us, sleep_us, inline_lists, waits, incomplete,
-                lists,
-                other_us = total_us.saturating_sub(closed_us + inline_us + sleep_us),
+                lists, other_us, earlier_close_us,
                 tail_boosts = (tail_boosts != 0).then_some(tail_boosts),
                 "deferred lists: submission time on the calling thread"
             );
@@ -5166,6 +5223,9 @@ fn at_slice<T>(w: &[u64], from: usize, count: usize) -> &[T] {
 /// Makes the calls of a stream on `list`: how many, and whether the last
 /// one closed it. A recording let go of passes its calls over (all but
 /// its reset and close, and the upload blocks it took).
+// Kept out of its one caller. With training data the compiler merged all of
+// this into the worker thread's closure and was still copying that loop after 25 minutes.
+#[inline(never)]
 fn translate(list: This, stream: &[u64], recording: &Recording) -> (u64, bool) {
     let mut progress = Progress { calls: 0, skip: recording.abandoned.load(Acquire), counts: ChunkCounts::default() };
     let mut commands = commands(stream);
@@ -5329,13 +5389,7 @@ fn translate_run<'a>(
                 let _zone = larp_tracy::zone_fine!("list: mesh dispatch");
                 counts.draws += 1;
                 let (x, y, z) = (word(w, 0) as u32, word(w, 1) as u32, word(w, 2) as u32);
-                if y * z != 1 {
-                    static ONCE: std::sync::Once = std::sync::Once::new();
-                    ONCE.call_once(|| {
-                        tracing::warn!(x, y, z, "mesh dispatches: one with y or z groups; only x is run (said once)")
-                    });
-                }
-                super::with_back_state(back, |host, s| s.dispatch_mesh(host, x));
+                super::with_back_state(back, |host, s| s.dispatch_mesh(host, x, y, z));
             }
             plain_op::DISPATCH_MESH_X => {
                 let _zone = larp_tracy::zone_fine!("list: mesh dispatch");
@@ -5345,7 +5399,7 @@ fn translate_run<'a>(
                     static ONCE: std::sync::Once = std::sync::Once::new();
                     ONCE.call_once(|| tracing::warn!("mesh dispatches: an indirect one dropped (said once)"));
                 } else {
-                    super::with_back_state(back, |host, s| s.dispatch_mesh(host, x));
+                    super::with_back_state(back, |host, s| s.dispatch_mesh(host, x, 1, 1));
                 }
             }
             plain_op::EXECUTE_INDIRECT => {
@@ -5749,6 +5803,14 @@ mod scheduler_tests {
         list.object = Object::new(&THIN_FUNCTIONS);
         list.thin.get_mut().unwrap().recording = Some(recording);
         list
+    }
+
+    #[test]
+    fn submission_trace_only_subtracts_close_inside_the_timed_interval() {
+        assert_eq!(submission_trace_us(true, 9_000, 2_000, 1_000, 4_000), (2_000, None, 2_000));
+        assert_eq!(submission_trace_us(false, 9_000, 2_000, 0, 4_000), (0, Some(2_000), 5_000));
+        assert_eq!(submission_trace_us(false, 9_000, 12_000, 0, 4_000), (0, Some(12_000), 5_000));
+        assert_eq!(submission_trace_us(true, 9_000, 2_000, 3_000, 4_000), (2_000, None, 0));
     }
 
     /// The contract `Ahead` rests on: the title's call is over and its lists
@@ -6456,6 +6518,39 @@ mod scheduler_tests {
             assert!(Arc::ptr_eq(&ready.queue[0], expected[1]));
             assert!(Arc::ptr_eq(&ready.queue[1], expected[2]));
             assert!(Arc::ptr_eq(&ready.queue[2], &other));
+        }
+    }
+
+    #[test]
+    fn burst_promotion_trims_only_finished_ends() {
+        let mut pending: Vec<_> = (0..64).map(|_| job(true)).collect();
+        let original = pending.clone();
+        for rec in &pending {
+            rec.done.store(true, Release);
+        }
+        let empty = Mutex::new(ReadyQueue::new());
+        let (first, wake) = promote_pending(&mut pending, &empty, true, true);
+        assert!(first.is_none() && wake == 0);
+
+        // Two live records surround an already finished one.
+        let (a, b) = (job(true), job(true));
+        pending[20] = a.clone();
+        pending[22] = b.clone();
+        a.handed_words.store(1, Release);
+        b.handed_words.store(2, Release);
+        let queue = Mutex::new(ReadyQueue {
+            queue: VecDeque::from([a.clone(), b.clone()]),
+            idle: 2,
+            ..ReadyQueue::new()
+        });
+        let (first, wake) = promote_pending(&mut pending, &queue, true, false);
+        assert!(Arc::ptr_eq(&first.unwrap(), &b));
+        assert_eq!(wake, 1);
+        assert!(Arc::ptr_eq(&held(&queue).queue[0], &a));
+        // The priority sort must touch only the three slots in the middle.
+        assert!(Arc::ptr_eq(&pending[20], &b) && Arc::ptr_eq(&pending[21], &a));
+        for i in (0..20).chain(23..64) {
+            assert!(Arc::ptr_eq(&pending[i], &original[i]));
         }
     }
 

@@ -605,6 +605,7 @@ impl Pending {
             expected.is_some(),
             expected.as_deref().is_some_and(super::blobs::on_disk),
         );
+        let decision = super::manifest::tried(decision, &self.key);
         let skip = decision == super::manifest::Warm::Skip;
         let warmed = warm_or_make(
             skip,
@@ -818,8 +819,7 @@ impl Pending {
                 .is_some_and(GraphicsState::is_depth_tested_geometry)
     }
 
-    #[cfg(feature = "diagnostics")]
-    fn first_request_frame(&self) -> Option<u64> {
+    pub(super) fn first_request_frame(&self) -> Option<u64> {
         let frame = self.asked.load(Ordering::Relaxed);
         (frame != u64::MAX).then_some(frame)
     }
@@ -2476,9 +2476,11 @@ fn stalled_jobs(
 fn report_stall(waiting: u64, finished: u64) -> bool {
     if waiting > STALLED_TAIL as u64 {
         // A large backlog (#1142) says little about which jobs are active.
-        // Avoid both the shared map scan and the driver registry lock.
+        // Skip the shared map scan; the driver snapshot only tries its lock
+        // once and copies at most four calls (#2774).
         tracing::warn!(
             waiting, finished,
+            driver = %super::blobs::stall_note(),
             workers = WORKERS.load(Ordering::Relaxed),
             workers_making = BUSY.load(Ordering::Relaxed),
             title_threads_making = HERE_NOW.load(Ordering::Relaxed),
@@ -3283,7 +3285,7 @@ fn start(p: &Arc<Pending>, priority: u8) {
     }
 }
 
-/// How many pipeline workers may run concurrently during active gameplay
+/// How many pipeline workers may take any job during active gameplay
 /// (`!bulk_building()`): `(logical / 6).clamp(1, 3)` (MiniXS #501, 2 on 6C/12T),
 /// overrideable via `LARP_IN_WORLD_PIPELINE_WORKERS`.
 fn in_world_worker_cap() -> usize {
@@ -3291,13 +3293,11 @@ fn in_world_worker_cap() -> usize {
     *CAP.get_or_init(|| {
         let logical = std::thread::available_parallelism().map_or(4, |n| n.get());
         let default = (logical / 6).clamp(1, 3);
-        let cap = std::env::var("LARP_IN_WORLD_PIPELINE_WORKERS")
+        std::env::var("LARP_IN_WORLD_PIPELINE_WORKERS")
             .ok()
             .and_then(|s| s.trim().parse::<usize>().ok())
             .map(|n| n.max(1))
-            .unwrap_or(default);
-        tracing::info!(in_world_cap = cap, logical, "host pipeline workers: in-world concurrency cap");
-        cap
+            .unwrap_or(default)
     })
 }
 
@@ -3560,6 +3560,13 @@ struct WorkerPlan {
 }
 
 impl WorkerPlan {
+    /// Workers that may take any job, then the total that may take a
+    /// requested job. Startup-only workers retire before either limit applies.
+    fn in_world_limits(self, started: usize, cap: usize, requested_cap: usize) -> (usize, usize) {
+        let available = started.min(self.steady);
+        (available.min(cap), available.min(requested_cap))
+    }
+
     /// The pool sized once by the RAM free now (`LARP_PIPELINE_RECOVERY=0`).
     fn fitted(self, avail_phys: Option<u64>) -> Self {
         let fit = |n| fit_to_free_ram(n, avail_phys);
@@ -4216,6 +4223,10 @@ fn workers() -> bool {
         // start() cannot enqueue until this OnceLock returns. Use the
         // actual contiguous pool size in case some spawns failed.
         QUEUE.lock().unwrap_or_else(|e| e.into_inner()).finish_spawning(fit, started);
+        let (in_world_cap, requested_cap) =
+            plan.in_world_limits(started, in_world_worker_cap(), in_world_requested_cap());
+        let logical = std::thread::available_parallelism().map_or(4, |n| n.get());
+        tracing::info!(in_world_cap, requested_cap, logical, "host pipeline workers: in-world concurrency cap");
         let pool = Pool { plan, ceiling, started, prebind };
         let warm = WARM_START.lock().unwrap_or_else(|e| e.into_inner()).pool_started(pool);
         if let Some(pool) = warm {
@@ -4258,7 +4269,7 @@ fn spawn_worker(
                     return;
                 };
                 job.prepare();
-                worker_makes(&job.p, asked, |p| p.make(prebind_on_worker));
+                worker_makes(&job.p, asked, job.requested, |p| p.make(prebind_on_worker));
             }
         });
     spawned
@@ -4273,10 +4284,10 @@ fn spawn_worker(
 /// it: also when `make` ([`Pending::make`]; a parameter for the tests)
 /// panics, so that the worker goes on to the next one with nothing left
 /// counted as busy or waiting ([`Pending::make_with`]).
-fn worker_makes(p: &Pending, asked: Instant, make: impl FnOnce(&Pending)) {
+fn worker_makes(p: &Arc<Pending>, asked: Instant, requested: bool, make: impl FnOnce(&Pending)) {
     let began = Instant::now();
     BUSY.fetch_add(1, Ordering::Relaxed);
-    p.make_with(make);
+    p.make_with(|pending| super::blobs::publish_before_wait(p, requested, || make(pending)));
     BUSY.fetch_sub(1, Ordering::Relaxed);
     let ns = |d: Duration| u64::try_from(d.as_nanos()).unwrap_or(u64::MAX);
     WORKER_NS[0].fetch_add(ns(began - asked), Ordering::Relaxed);
@@ -4332,6 +4343,39 @@ fn say_drained() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The large-queue 30 s warning must carry the driver snapshot (#2774).
+    #[test]
+    fn large_queue_stall_warning_names_the_driver_calls() {
+        use std::sync::{Arc, Mutex};
+        use tracing::field::{Field, Visit};
+        use tracing::span::{Attributes, Id, Record};
+        use tracing::{Event, Metadata, Subscriber};
+
+        #[derive(Clone, Default)]
+        struct Fields(Arc<Mutex<Vec<(String, String)>>>);
+        impl Visit for Fields {
+            fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
+                self.0.lock().unwrap().push((field.name().into(), format!("{value:?}")));
+            }
+        }
+        impl Subscriber for Fields {
+            fn enabled(&self, _: &Metadata<'_>) -> bool { true }
+            fn new_span(&self, _: &Attributes<'_>) -> Id { Id::from_u64(1) }
+            fn record(&self, _: &Id, _: &Record<'_>) {}
+            fn record_follows_from(&self, _: &Id, _: &Id) {}
+            fn event(&self, event: &Event<'_>) { event.record(&mut self.clone()) }
+            fn enter(&self, _: &Id) {}
+            fn exit(&self, _: &Id) {}
+        }
+
+        let fields = Fields::default();
+        let reported = tracing::subscriber::with_default(fields.clone(), || report_stall(5, 1));
+        assert!(reported);
+        let fields = fields.0.lock().unwrap();
+        let driver = fields.iter().find(|(name, _)| name == "driver");
+        assert!(driver.is_some_and(|(_, v)| v.starts_with("pipeline")), "{fields:?}");
+    }
 
     #[test]
     fn startup_hold_covers_the_clamp_with_trim_disabled_or_warm_skipped_or_completed() {
@@ -4648,7 +4692,7 @@ mod tests {
     #[test]
     fn a_make_that_panics_wakes_waiters_and_the_same_worker_runs_the_next_job() {
         let first = Arc::new(Pending::new(Vec::new(), None));
-        let second = Pending::new(Vec::new(), None);
+        let second = Arc::new(Pending::new(Vec::new(), None));
         first.queue_state.store(MAKING, Ordering::Relaxed);
         second.queue_state.store(MAKING, Ordering::Relaxed);
         let before = FINISHED.load(Ordering::Relaxed);
@@ -4675,17 +4719,28 @@ mod tests {
         registered.recv_timeout(Duration::from_secs(5)).unwrap();
         // Ensure the waiter actually released the lock to sleep.
         drop(DONE.0.lock().unwrap_or_else(|e| e.into_inner()));
-        worker_makes(&first, Instant::now(), |_| {
+        let requested = std::cell::Cell::new(false);
+        worker_makes(&first, Instant::now(), true, |_| {
+            requested.set(super::super::blobs::draw_waiting());
             super::super::blobs::unless_on_disk(true, || panic!("index out of bounds in translation"));
         });
         waiter.join().unwrap();
+        // make_with catches panics, including failed assertions.
+        assert!(requested.get());
+        assert!(!super::super::blobs::draw_waiting());
         assert_eq!(WAITING.load(Ordering::Relaxed), 1);
         assert_eq!(BUSY.load(Ordering::Relaxed), 0);
         assert_eq!(first.queue_state.load(Ordering::Relaxed), MAKING);
         assert!(peek(&first).is_none());
-        worker_makes(&second, Instant::now(), |p| {
+        let observed = std::cell::Cell::new(None);
+        worker_makes(&second, Instant::now(), false, |p| {
+            let initial = super::super::blobs::draw_waiting();
+            p.asked.store(0, Ordering::Relaxed);
+            observed.set(Some((initial, super::super::blobs::draw_waiting())));
             let _ = p.made.set(None);
         });
+        assert_eq!(observed.get(), Some((false, true)));
+        assert!(!super::super::blobs::draw_waiting());
         assert!(matches!(second.made.get(), Some(None)));
         assert_eq!(WAITING.load(Ordering::Relaxed), 0);
         assert_eq!(BUSY.load(Ordering::Relaxed), 0);
@@ -4997,6 +5052,26 @@ mod tests {
         assert_eq!(queue.push(&p, REQUESTED), Some(true));
         assert!(Arc::ptr_eq(&queue.pop(0).unwrap(), &p));
         assert!(queue.pop(0).is_none());
+    }
+
+    #[test]
+    fn reported_limits_follow_retirement_and_requested_only_work() {
+        let plan = |limit| worker_plan(12, Some(31), None, None, limit);
+        // On twelve threads the default and an explicit two both allow
+        // two general workers, but only the former keeps a third for requests.
+        assert_eq!(plan(None).in_world_limits(8, 2, 3), (2, 3));
+        assert_eq!(plan(Some(2)).in_world_limits(8, 2, 3), (2, 2));
+        for plan in [plan(None), plan(Some(2)), plan(Some(12))] {
+            for started in 0..=plan.spawn {
+                let (cap, requested) = plan.in_world_limits(started, 2, 3);
+                for worker in 0..plan.spawn {
+                    let live = worker < started && !leaves(worker, plan.steady, false);
+                    let work = Work::for_worker(worker, 2, 3, false);
+                    assert_eq!(worker < cap, live && work == Work::Any);
+                    assert_eq!(worker < requested, live && work != Work::Parked);
+                }
+            }
+        }
     }
 
     #[test]

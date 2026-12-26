@@ -783,7 +783,7 @@ impl Hosted {
     }
 
     /// A read of `shape`'s levels at `address` for a copy into it found
-    /// `missing` bytes of them not there: the first level from which all
+    /// missing blocks when `missing` is nonzero: the first level from which all
     /// were there is noted ([`complete_from`]). Returns the level noted
     /// before.
     fn read_for_copy(&self, address: u64, shape: &Shape, missing: u64) -> u32 {
@@ -1578,6 +1578,9 @@ struct Late {
     shape: Arc<Shape>,
     address: u64,
     read_by: ReadBy,
+    // The shard and the upload queue share this event. Whichever takes
+    // it out of the worker backlog first clears its one pressure marker.
+    pressure: Mutex<Option<crate::list::DetileQueued>>,
     state: Mutex<Bytes>,
     /// Both readers must finish this event before advancing in queue order.
     settled: Condvar,
@@ -1638,10 +1641,16 @@ impl Late {
     fn new(hosted: Arc<Hosted>, shape: Arc<Shape>, address: u64, read_by: ReadBy) -> Arc<Late> {
         Arc::new(Late {
             hosted, shape, address, read_by,
+            pressure: Mutex::new(None),
             state: Mutex::new(Bytes::Waiting),
             settled: Condvar::new(),
             deferred: OnceLock::new(),
         })
+    }
+
+    fn leave_backlog(&self) {
+        let marker = lock(&self.pressure).take();
+        drop(marker);
     }
 
     fn state(&self) -> std::sync::MutexGuard<'_, Bytes> {
@@ -1692,6 +1701,9 @@ impl Late {
     // event mutex, never the shard, registry or upload queue.
     fn read_turn(&self, turn: ReadTurn<'_>, read: impl FnOnce(&mut Option<UploadCharge>) -> Bytes) -> bool {
         let by_drain = matches!(turn, ReadTurn::Drain);
+        if by_drain {
+            self.leave_backlog();
+        }
         {
             let mut state = self.state();
             // A drain-only event holds the worker's place even before its
@@ -1787,6 +1799,7 @@ impl Late {
     // reader still owns its turn. Read was already settled, so neither
     // release nor take may send a second wake for a now different head.
     fn discard(&self) -> Option<u64> {
+        self.leave_backlog();
         let mut state = self.state();
         let (next, freed, resume) = match *state {
             Bytes::Dropped | Bytes::Cancelled => return None,
@@ -1907,7 +1920,15 @@ fn read_bytes(late: &Late, by_drain: bool, charge: &mut Option<UploadCharge>) ->
     Bytes::Read(Some((buffer, offset)), 0)
 }
 
-type QueuedRead = (Arc<Late>, crate::list::DetileQueued);
+struct QueuedRead(Arc<Late>);
+
+impl Drop for QueuedRead {
+    fn drop(&mut self) {
+        // Includes shutdown with pending reads in either the shard or
+        // its per-address queues. The upload itself stays drainable.
+        self.0.leave_backlog();
+    }
+}
 
 enum ShardWork {
     Read(QueuedRead),
@@ -1926,8 +1947,8 @@ struct Shard {
 
 impl Shard {
     fn push(&self, late: Arc<Late>) {
-        let queued = (late, crate::list::DetileQueued::new());
-        lock(&self.waiting).push_back(ShardWork::Read(queued));
+        *lock(&late.pressure) = Some(crate::list::DetileQueued::new());
+        lock(&self.waiting).push_back(ShardWork::Read(QueuedRead(late)));
         self.ready.notify_one();
     }
 
@@ -1950,18 +1971,19 @@ impl Shard {
     }
 
     fn pop(&self) -> Arc<Late> {
-        let ShardWork::Read((late, _)) = self.next() else {
+        let ShardWork::Read(queued) = self.next() else {
             unreachable!("a sequential shard never defers an address");
         };
-        late
+        queued.0.clone()
     }
 
     fn run_deferred(self: &Arc<Self>, mut read: impl FnMut(&Late, &mut Option<UploadCharge>) -> Bytes) {
         // A key means the head is still owned by the drain. Only its
-        // followers live here and keep their queue-pressure markers until
-        // actually dequeued. The upload queue still owns every event.
+        // followers live here. They stay counted until dequeued, read by
+        // the drain or discarded. The upload queue still owns every event.
         let mut blocked = HashMap::<u64, VecDeque<QueuedRead>>::new();
-        let mut try_read = |(late, queued): QueuedRead| {
+        let mut try_read = |queued: QueuedRead| {
+            let late = queued.0.clone();
             drop(queued);
             late.read_turn(ReadTurn::Defer(self), |charge| read(&late, charge))
         };
@@ -2431,9 +2453,9 @@ enum Reader {
 /// `f` with `size` bytes from `address` of which only the pieces `runs`
 /// (offset, length) are read from title memory (pages not there read as
 /// zeros; counted by `reader`); the bytes between them are whatever this
-/// thread's buffer held, and nothing may look at them. Also returns, in
-/// diagnostics builds, the bytes of the runs that were not there (by
-/// 64 KiB block, `crate::texture::mapped_bytes`; 0 in other builds).
+/// thread's buffer held, and nothing may look at them. Diagnostics count
+/// missing bytes by 64 KiB block. Otherwise only report whether any are
+/// missing for filled-level selection (0 or 1, always 0 when disabled).
 fn with_runs<R>(address: u64, size: usize, runs: &[(u64, u64)], reader: Reader, f: impl FnOnce(&[u8]) -> R) -> (R, u64) {
     READ.with(|read| {
         let mut read = read.borrow_mut();
@@ -2448,8 +2470,10 @@ fn with_runs<R>(address: u64, size: usize, runs: &[(u64, u64)], reader: Reader, 
             let from = address + at as u64;
             if !crate::host::read_title(from as *const u8, piece) {
                 add(UNREADABLE + reader as usize, 1);
-                if cfg!(feature = "diagnostics") || filled_on() {
+                if cfg!(feature = "diagnostics") {
                     missing += (len as u64).saturating_sub(crate::texture::mapped_bytes(from as *const u8, len));
+                } else if missing == 0 && filled_on() {
+                    missing = u64::from(!crate::texture::blocks_present(from as *const u8, len));
                 }
                 // The piecewise copy skips what is not there: zeros first,
                 // not the bytes of an earlier read of this thread's.
@@ -2492,13 +2516,13 @@ fn not_there(r: &Registry, entry: (u64, u64), shape: &Shape, missing: u64, at_dr
 
 /// The first title level of `shape` from which every level's
 /// bytes at `address` are there now (by 64 KiB block,
-/// `crate::texture::mapped_bytes`), the levels from `l` on being the pieces
+/// `crate::texture::blocks_present`), the levels from `l` on being the pieces
 /// [`runs`] gives for `l` (the smaller levels first in each slice). Where
 /// the layout's slices are not the title's (3D, thick), all or nothing.
 /// `NONE_THERE`: not even the smallest level.
 fn complete_from(address: u64, shape: &Shape) -> u32 {
     first_complete(shape, |at, len| {
-        crate::texture::mapped_bytes((address + at) as *const u8, len as usize) >= len
+        crate::texture::blocks_present((address + at) as *const u8, len as usize)
     })
 }
 
@@ -7597,6 +7621,41 @@ mod registry_tests {
     }
 
     #[test]
+    fn settled_followers_leave_pressure_before_the_worker_resumes() {
+        let shard = Arc::new(Shard::default());
+        let hosted = Hosted::for_compaction_test(0);
+        let head = queued_texture(&hosted, 1, 3, ReadBy::DrainOnly);
+        let drained = queued_texture(&hosted, 1, 2, ReadBy::Either);
+        let cancelled = queued_texture(&hosted, 1, 1, ReadBy::Either);
+        let live = queued_texture(&hosted, 1, 0, ReadBy::Either);
+        for event in [&head, &drained, &cancelled, &live] {
+            shard.push(event.clone());
+        }
+        shard.push(queued_texture(&hosted, 2, 0, ReadBy::Either));
+        lock(&shard.waiting).push_back(ShardWork::Stop);
+
+        let counted = |event: &Late| lock(&event.pressure).is_some();
+        let mut reads = Vec::new();
+        shard.run_deferred(|event, _| {
+            reads.push(event.address);
+            assert!(!counted(event));
+            if event.address == 2 {
+                // The worker passed the blocked address. The drain can
+                // reach its followers before the queued wake is consumed.
+                assert!(counted(&drained) && counted(&cancelled) && counted(&live));
+                head.read_with(true, |_| Bytes::Read(None, 0));
+                drained.read_with(true, |_| Bytes::Read(None, 0));
+                assert_eq!(cancelled.discard(), Some(0));
+                assert!(!counted(&drained) && !counted(&cancelled));
+                assert!(counted(&live));
+            }
+            Bytes::Read(None, 0)
+        });
+        assert_eq!(reads, [2, 1]);
+        assert!(!counted(&live));
+    }
+
+    #[test]
     fn release_resumes_followers_only_until_the_next_blocker() {
         let shard = Arc::new(Shard::default());
         let hosted = Hosted::for_compaction_test(0);
@@ -7644,6 +7703,7 @@ mod registry_tests {
         shard.run_deferred(|_, _| unreachable!());
         assert!(head.deferred.get().is_some());
         assert_eq!(Arc::strong_count(&follower), 1);
+        assert!(lock(&follower.pressure).is_none());
         drop(shard);
         assert!(weak.upgrade().is_none());
         assert_eq!(head.discard(), Some(0));
