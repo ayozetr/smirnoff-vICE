@@ -225,6 +225,11 @@ pub fn is_newer(current: &str, latest: &str) -> bool {
     }
 }
 
+/// How two release versions compare, or `None` when either is not SemVer.
+pub(crate) fn compare_versions(current: &str, latest: &str) -> Option<Ordering> {
+    Some(parse_semver(current)?.cmp(&parse_semver(latest)?))
+}
+
 fn parse_checksum(contents: &str, filename: &str) -> Option<String> {
     for line in contents.lines() {
         let trimmed = line.trim();
