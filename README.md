@@ -2,7 +2,7 @@
 
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-support-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/ayozetr)
 
-smirnoff-vICE is an Xbox Series compatibility layer for Windows x64 and Linux (through Proton), tuned for NVIDIA cards on Linux. It is based on VODKA v0.9.1 and runs the title from a copy you supply. **It ships no game files.** You need your own copy of the game, build 1.0.2.1.
+smirnoff-vICE is an Xbox Series compatibility layer for Windows x64 and Linux (through Proton), tuned for NVIDIA cards on Linux. It is based on VODKA v0.9.2 and runs the title from a copy you supply. **It ships no game files.** You need your own copy of the game, build 1.0.2.1.
 
 > Status: experimental. The latest version is [1.2.0](https://github.com/ayozetr/smirnoff-vICE/releases/latest).
 
@@ -98,6 +98,6 @@ If smirnoff-vICE is useful to you, you can support it on [Ko-fi](https://ko-fi.c
 
 ## License and credits
 
-smirnoff-vICE is licensed under **GPL-3.0-or-later**. It is a modified version of VODKA v0.9.1, itself a fork of larp; all the changes are listed in the git history. Third-party source keeps its upstream notices. Each binary release must come with access to the complete corresponding source for that exact build. See [LICENSE](LICENSE).
+smirnoff-vICE is licensed under **GPL-3.0-or-later**. It is a modified version of VODKA v0.9.2, itself a fork of larp; all the changes are listed in the git history. Third-party source keeps its upstream notices. Each binary release must come with access to the complete corresponding source for that exact build. See [LICENSE](LICENSE).
 
 smirnoff-vICE stands on VODKA, larp and the work of many people: see [docs/CREDITS.md](docs/CREDITS.md) for every credit and [docs/UPSTREAM.md](docs/UPSTREAM.md) for the pull requests brought in.

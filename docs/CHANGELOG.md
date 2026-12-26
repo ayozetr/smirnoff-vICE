@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+smirnoff-vICE now builds on VODKA v0.9.2. Our own changes stay on top.
+
+### From VODKA v0.9.2
+- Frame pacing: the FPS limiter splits its wait between the game's flip and the final Present, on one deadline, so small timer delays no longer shift the whole schedule (`LARP_PRESENT_GATE=0` waits entirely at the flip).
+- DualSense over USB and Bluetooth: adaptive triggers, vibration, haptics, light bar, the controller's speaker, and button remapping for on foot, driving, boats, aircraft and drones.
+- Separate DLSS Super Resolution and Ray Reconstruction presets.
+- Mouse and keyboard prompts drawn as pictures in the launcher's accent colour.
+- The launcher: choice of display, playtime, mod profiles and mod update checks, and a Vietnamese translation.
+- The launcher's updates stay as in this project, and the Benchmark downloads from VIrage's own release; v0.9.2's switch to its own host is left out.
+
 - The Benchmark downloads VIrage v0.7.3 from VIrage's own release on GitHub, pinned to the SHA-256 in its SHA256SUMS. VODKA's hosts and its source-built 0.7.3.post1 package are gone. The first run downloads VIrage again.
 - When the game stops drawing frames for good, the thread stacks the stall watchdog prints now also go to `last-run.log`. Before, they went only to stderr, which some Proton builds lose (#14).
 
