@@ -1,11 +1,12 @@
 # Upstream work in smirnoff-vICE
 
-smirnoff-vICE started from VODKA v0.8.1 (commit `da4549a`), itself a fork of larp, moved to VODKA v0.9.0 (tag `v0.9.0`) for 1.1.0 to VODKA v0.9.1 (tag `v0.9.1`) for 1.2.0, and to VODKA v0.9.2 (tag `v0.9.2`) after that. VODKA's own repositories are gone (GitHub, then git.vodka.build and git.gtahub.st/skuza/vodka, all by late December 2026). Its history, tags and later community fixes live on in Vodka Continued (https://git.gtahub.st/ClemEsBot1/vodka-continued), which does not carry the older pull requests. Most pull requests in the table below are part of v0.9.0 now; where v0.9.0 has a later form of a change, that form is the one kept. Fixes from VODKA's open pull requests and from other GPL-3.0 forks are brought in one topic at a time, each with credit in its commit, in [CHANGELOG.md](CHANGELOG.md) and in the README.
+smirnoff-vICE started from VODKA v0.8.1 (commit `da4549a`), itself a fork of larp, moved to VODKA v0.9.0 (tag `v0.9.0`) for 1.1.0, to VODKA v0.9.1 (tag `v0.9.1`) for 1.2.0, and to VODKA v0.9.2 (tag `v0.9.2`) after that. VODKA's own repositories are gone (GitHub, then git.vodka.build and git.gtahub.st/skuza/vodka, all by late December 2026). Its history, tags and later community fixes live on in Vodka Continued (https://git.gtahub.st/ClemEsBot1/vodka-continued), which does not carry the older pull requests. Most pull requests in the table below are part of v0.9.0 now; where v0.9.0 has a later form of a change, that form is the one kept. Fixes from VODKA's open pull requests and from other GPL-3.0 forks are brought in one topic at a time, each with credit in its commit, in [CHANGELOG.md](CHANGELOG.md) and in the README.
 
 ## Brought in
 
 | Source | Author | What it does |
 |---|---|---|
+| Vodka Continued (after v0.9.2) | ClemEsBot1 and contributors | Engine fixes (about 140 commits), launcher fixes (32) and c0ldpiston's FSR 3.1 frame generation fixes; each commit message lists every change with its author and Vodka Continued commit |
 | VODKA #3844 | HombaGay420 | Ends the title with `ExitProcess` under Wine so the NVIDIA driver keeps its shader disk cache |
 | VODKA #2769 | eth0ws | 2 GiB NVIDIA shader heap under Proton through `DXVK_NVAPI_DRS_SETTINGS` |
 | VODKA #2680 | HombaGay420 | A held key no longer flips automatic prompts to key caps |
@@ -56,6 +57,7 @@ smirnoff-vICE started from VODKA v0.8.1 (commit `da4549a`), itself a fork of lar
 
 | Source | Reason |
 |---|---|
+| Vodka Continued: updater, crash report relay, Quit Game, Sunset look and names, smoothed lamp shadows, 60 FPS default, nitro key, overlay position | Its own identity and services, Windows-only add-ons, or new defaults that change how the game looks |
 | VODKA #4378 | Rewrites the same trim function as #4381 |
 | VODKA #4486 | Rewrites the prompt icon generation that #3940 also changes; needs a manual merge and a playtest |
 | VODKA #1033 | Out of date; #2868 covers the same case |
