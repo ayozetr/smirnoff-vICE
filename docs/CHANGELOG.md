@@ -4,6 +4,17 @@
 
 smirnoff-vICE now builds on VODKA v0.9.2. Our own changes stay on top.
 
+### From Vodka Continued
+[Vodka Continued](https://git.gtahub.st/ClemEsBot1/vodka-continued) carries VODKA on. Its fixes after v0.9.2 are brought in, with this project's names, updater and launcher kept.
+- **FSR 3.1 frame generation:** the player's car and its shadow no longer smear at the rear bumper, and the band along the screen edges while the camera moves is gone (by c0ldpiston). `LARP_FG_CAR_FIX=0` and `LARP_FG_EDGE_FIX=0` turn the two parts off. They are hooked in only when FSR frame generation is asked for at start; turned on later in F10, it runs with AMD's own passes until the next start.
+- One particle effect could stop the graphics card, for example at explosions; it is capped now (by samblian).
+- On a nearly full card the game's most used data stays on the card instead of moving to the PC's memory (after Baphomet's work on Darner).
+- No more dark squares in ray-traced lamp shadows above Low. The 7 shaders involved are rebuilt on the first start.
+- NVIDIA: the first use of a new pipeline takes turns between threads, against a driver crash with DLSS frame generation.
+- Raw reflections at native 4K, very bright reflection spots, DLSS sampling, hair strand width at low frame rates, mesh dispatch and read-back fixes, and about fifty small savings for the processor.
+- The pipeline list kept warm survives updates that leave the pipeline code alone; the first start after this update is a cold one.
+- Launcher: clearer crash messages, a wait for a sleeping NVIDIA card on Linux, frame generation no longer locked off on Linux (the old lock is removed once, so check Settings → Display after updating), prepared shaders remembered after a restart, the uw-options.ini size in the VRAM estimate, and serde_json 1.0.157 (RUSTSEC-2026-0650).
+
 ### From VODKA v0.9.2
 - Frame pacing: the FPS limiter splits its wait between the game's flip and the final Present, on one deadline, so small timer delays no longer shift the whole schedule (`LARP_PRESENT_GATE=0` waits entirely at the flip).
 - DualSense over USB and Bluetooth: adaptive triggers, vibration, haptics, light bar, the controller's speaker, and button remapping for on foot, driving, boats, aircraft and drones.
