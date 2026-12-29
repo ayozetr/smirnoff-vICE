@@ -152,9 +152,12 @@ raise_nofile_limit() {
 }
 
 # Respect LARP_PIPELINE_BLOBS=0|off troubleshooting override (LarpCity #732).
+# no_descriptor_heap: on NVIDIA, vkd3d-proton's descriptor heap path hands static
+# samplers to the driver when a pipeline is made, so saved pipelines are compiled
+# again on warm starts. A VKD3D_CONFIG set by the user is used as is.
 blobs_setting=${LARP_PIPELINE_BLOBS:-1}
 if [[ ${blobs_setting,,} != 0 && ${blobs_setting,,} != off ]]; then
-    export VKD3D_CONFIG=${VKD3D_CONFIG-pipeline_library_app_cache}
+    export VKD3D_CONFIG=${VKD3D_CONFIG-pipeline_library_app_cache,no_descriptor_heap}
 fi
 # Under Wine/Proton, NVAPI's DRS settings database is unavailable, so VODKA's
 # Windows nvprofile pass cannot raise the NVIDIA shader heap (0x001ABC0F).
