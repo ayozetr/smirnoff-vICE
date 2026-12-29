@@ -15,6 +15,7 @@ mod hooks;
 mod inspect;
 mod mips;
 mod mods;
+mod op98;
 mod pieces;
 mod rain;
 mod record_room;
@@ -302,6 +303,7 @@ enum Console {
 }
 
 fn main() -> Result<()> {
+    op98::register();
     #[cfg(windows)]
     tune_allocator();
     let cli = Cli::try_parse();
@@ -396,7 +398,7 @@ fn main() -> Result<()> {
                     validated_cache: None,
                     validate,
                     jobs: jobs.unwrap_or_else(|| {
-                        std::thread::available_parallelism().map_or(4, usize::from)
+                        larp_core::processors().map_or(4, usize::from)
                     }),
                     check_placement,
                     promoted_only,

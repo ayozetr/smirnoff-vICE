@@ -177,7 +177,9 @@ fn pipeline_keys() {
                 "fn folder()",
             )),
         ],
-        "a1b7062b7d237ecd02e8f9b04d9ca69a55d4ec20135b0b6242dbc894b45b5a86",
+        // NVAPI op98 (`rt::nvapi`): only an NVIDIA host that passed its self-test
+        // selects the op98 forms; otherwise the identity is the same as before.
+        "3aedd1458f8cd8714b1a429b8045844f717979eeb347eaf4f9a1fbf531adbef7",
     );
     pin(
         "pipeline keys",
@@ -204,15 +206,20 @@ fn pipeline_keys() {
             section(HOST, "fn build(", "let make = |desc:"),
             section(HOST, "fn code_bytes", "\n#[cfg(test)]"),
         ],
-        "37ea12c865c11c3535d3e68d55b3ded42f715a1019eb735f65eace25d4f304be",
+        // NVAPI op98 (`rt::nvapi`): a u127/space99 table only on compute passes
+        // whose DXIL uses the extension, i.e. after the self-test. Without it the keys are the same.
+        "141c4b2f55e647e17884fe550fa7fb315b9f69cc8a1343323524700d858dd85a",
     );
     // Include the conversion both to and from sampler words, as well as
     // the ordered table and the places appended to the serialized root.
     pin(
         "static sampler encoding",
         [section(SAMPLERS, "type Words =", "\n#[cfg(test)]")],
-        // The snapshot includes Wine priming (#3377). Native places and descriptor fields are unchanged.
-        "e627e777d017f6248386f11554199c4af3cb7c988aaa0f969c35b7ed230bae37",
+        // Includes Wine priming (#3377) and lock-free reads of primed places.
+        // The same generation, place order and per-run suffixes are covered by
+        // places_lookup_encodes_title_and_unlisted_with_generation and
+        // refused_priming_keeps_even_title_places_local_to_the_run.
+        "da9dfcbacb39f0bf435f7c9806c693976f1a01f4312c2c52e287da7d18c5d729",
     );
     // Identical keys still miss if the host bucket or payload format moves.
     pin(
@@ -254,7 +261,8 @@ fn replacement_inputs() {
             section(build, "fn compile(", "fn stage_replacements(").to_owned(),
             section(build, "fn replacements()", "compile_pending(jobs,").to_owned(),
         ]),
-        "9efdf3cb5c936d4bab647e2c988fbea31a4a843b1f96c05231a2241807e881b1",
+        // The six op98 forms (`#ifdef LARP_NVAPI_OP98`) and their -D build flag.
+        "42f0ecc0a7e335340b3bb7340ccd525caeebad7ee4896e195abef1b83eaf3dec",
     );
 }
 

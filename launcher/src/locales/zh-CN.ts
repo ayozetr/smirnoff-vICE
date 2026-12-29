@@ -2500,4 +2500,6 @@ export default {
   "{0} stopped after heap corruption was detected (0xC0000374). Include launcher.log and the matching crash record if available. The exit code alone does not identify which component corrupted memory.": "{0}：游戏内存已损坏（堆损坏，0xC0000374）。请附上 launcher.log 以及对应的崩溃记录（如有）。仅凭退出代码无法确定是哪个组件损坏了内存。",
   "{0} stopped on an access violation in d3d12core.dll+0x{1} (0xC0000005). Share launcher.log and crashes.log. Include the graphics driver version.": "{0}：崩溃发生在 Direct3D 12 运行时中（d3d12core.dll+0x{1}，0xC0000005）。请分享 launcher.log 和 crashes.log。请注明显卡驱动版本。",
   "{0} stopped on an access violation in d3d12core.dll+0x{1} (0xC0000005). Share launcher.log and crashes.log. Include the runner and vkd3d-proton versions.": "{0}：崩溃发生在 Direct3D 12 运行时中（d3d12core.dll+0x{1}，0xC0000005）。请分享 launcher.log 和 crashes.log。请注明运行器和 vkd3d-proton 的版本。",
+  "A mod crashed the game.": "模组导致游戏崩溃。",
+  "Turn off this mod on the Mods page, or look for an update of it.": "请在“模组”页面关闭此模组，或查找它的更新。",
 } satisfies Record<string, string>

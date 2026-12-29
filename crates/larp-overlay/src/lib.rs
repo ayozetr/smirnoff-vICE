@@ -11,6 +11,7 @@
 //! Lengths are in design units: pixels of a 1280 x 720 picture.
 
 pub mod canvas;
+pub mod generation;
 pub mod geometry;
 pub mod notice;
 pub mod pad;

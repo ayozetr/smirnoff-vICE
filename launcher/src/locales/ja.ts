@@ -2440,4 +2440,6 @@ export default {
   "{0} stopped after heap corruption was detected (0xC0000374). Include launcher.log and the matching crash record if available. The exit code alone does not identify which component corrupted memory.": "{0}: ゲームのメモリが破損していました (ヒープ破損、0xC0000374)。launcher.log と、該当するクラッシュ記録があれば添付してください。終了コードだけでは、どのコンポーネントがメモリを破損させたかは分かりません。",
   "{0} stopped on an access violation in d3d12core.dll+0x{1} (0xC0000005). Share launcher.log and crashes.log. Include the graphics driver version.": "{0}: Direct3D 12 ランタイムでクラッシュが発生しました (d3d12core.dll+0x{1}、0xC0000005)。launcher.log と crashes.log を共有してください。グラフィックドライバーのバージョンも記載してください。",
   "{0} stopped on an access violation in d3d12core.dll+0x{1} (0xC0000005). Share launcher.log and crashes.log. Include the runner and vkd3d-proton versions.": "{0}: Direct3D 12 ランタイムでクラッシュが発生しました (d3d12core.dll+0x{1}、0xC0000005)。launcher.log と crashes.log を共有してください。ランナーと vkd3d-proton のバージョンも記載してください。",
+  "A mod crashed the game.": "MOD が原因でゲームがクラッシュしました。",
+  "Turn off this mod on the Mods page, or look for an update of it.": "MOD ページでこの MOD をオフにするか、更新を探してください。",
 } satisfies Record<string, string>

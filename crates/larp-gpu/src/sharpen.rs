@@ -88,18 +88,26 @@ pub fn ask(strength: f64) {
 /// Retire the cache owner on present, keeping driver work out of settings
 /// callbacks. Recorded lists hold their own references (@NebulaeTUT, PR #3741).
 pub(crate) fn trim_disabled() {
+    trim_disabled_for(crate::dlss::upscaler);
+}
+
+fn trim_disabled_for(backend: impl FnOnce() -> u32) {
     if TRIM_DISABLED.load(Relaxed)
         && TRIM_DISABLED.swap(false, AcqRel)
         && let Some(Some(pass)) = PASS.get()
     {
-        drop(take_disabled_copy(&ASKED, &pass.copy));
+        drop(take_disabled_copy(&ASKED, &pass.copy, || {
+            mode() != Mode::Nis && backend() == crate::dlss::FSR
+        }));
     }
 }
 
-fn take_disabled_copy<T>(asked: &AtomicU32, copy: &Mutex<Option<T>>) -> Option<T> {
+fn take_disabled_copy<T>(
+    asked: &AtomicU32, copy: &Mutex<Option<T>>, built_in: impl FnOnce() -> bool,
+) -> Option<T> {
     let mut copy = copy.lock().unwrap_or_else(|e| e.into_inner());
     // Sharpening may have been re-enabled while the request was pending.
-    if asked.load(Acquire) == 0 { copy.take() } else { None }
+    if asked.load(Acquire) == 0 || built_in() { copy.take() } else { None }
 }
 
 /// The strength asked for, 0 (off) to 1.
@@ -110,7 +118,11 @@ pub fn strength() -> f32 {
 /// Selects the sharpening filter used on upscaled output (`0` = RCAS, `1` = CAS, `2` = NIS);
 /// taken at the next dispatch.
 pub fn ask_mode(mode: u32) {
-    MODE.store(Mode::from_u32(mode) as u32, Relaxed);
+    let next = Mode::from_u32(mode);
+    if MODE.swap(next as u32, AcqRel) == Mode::Nis as u32 && next != Mode::Nis {
+        // FSR returns to its own RCAS. Check the active backend on present.
+        TRIM_DISABLED.store(true, Release);
+    }
 }
 
 /// The currently selected sharpening filter.
@@ -876,6 +888,11 @@ impl Pass {
             mode.label(),
         );
         *copy = Some((made.clone(), mode));
+        // A delayed NIS preparation can publish after the present that
+        // consumed the filter change. The list still needs its own reference.
+        if mode == Mode::Nis && self::mode() != Mode::Nis {
+            TRIM_DISABLED.store(true, Release);
+        }
         Some(made)
     }
 }
@@ -1219,12 +1236,66 @@ mod tests {
             assert!(!TRIM_DISABLED.load(Relaxed));
         }
 
+        ask(0.2);
         ask_mode(1);
         assert_eq!(mode(), Mode::Cas);
         ask_mode(2);
         assert_eq!(mode(), Mode::Nis);
         ask_mode(0);
         assert_eq!(mode(), Mode::Rcas);
+        assert!(TRIM_DISABLED.load(Acquire), "leaving NIS must request a cache check");
+        trim_disabled();
+        ask(0.0);
+        trim_disabled();
+    }
+
+    #[test]
+    #[ignore = "run alone with a hardware D3D12 adapter and fresh sharpening state"]
+    fn fsr_filter_change_retires_only_unused_scratch() {
+        use windows::Win32::Graphics::Direct3D::D3D_FEATURE_LEVEL_12_0;
+        use windows::Win32::Graphics::Dxgi::*;
+
+        // SAFETY: isolated hardware device. No upscaler runtime or game is needed.
+        let device: ID3D12Device = unsafe {
+            let factory: IDXGIFactory6 = CreateDXGIFactory2(DXGI_CREATE_FACTORY_FLAGS(0)).unwrap();
+            let adapter: IDXGIAdapter1 =
+                factory.EnumAdapterByGpuPreference(0, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE).unwrap();
+            assert_eq!(adapter.GetDesc1().unwrap().Flags & DXGI_ADAPTER_FLAG_SOFTWARE.0 as u32, 0);
+            let mut device = None;
+            D3D12CreateDevice(&adapter, D3D_FEATURE_LEVEL_12_0, &mut device).unwrap();
+            device.unwrap()
+        };
+        let pass = pass(&device).unwrap();
+        let desc = D3D12_RESOURCE_DESC {
+            Dimension: D3D12_RESOURCE_DIMENSION_TEXTURE2D,
+            Width: 128, Height: 64, DepthOrArraySize: 1, MipLevels: 1,
+            Format: DXGI_FORMAT_R8G8B8A8_UNORM,
+            SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+            ..Default::default()
+        };
+        ask(0.2);
+        ask_mode(2);
+        let recorded = pass.copy(&device, &desc, Mode::Nis, false).unwrap();
+        let cached = || pass.copy.lock().unwrap().as_ref().is_some_and(|(r, _)| r == &recorded);
+        ask_mode(0);
+        ask_mode(2);
+        trim_disabled_for(|| crate::dlss::FSR);
+        assert!(cached(), "rapid return to NIS");
+        ask_mode(1);
+        trim_disabled_for(|| crate::dlss::DLSS);
+        assert!(cached(), "DLSS still uses external sharpening");
+        ask_mode(2);
+        ask_mode(0);
+        trim_disabled_for(|| crate::dlss::FSR);
+        assert!(pass.copy.lock().unwrap().is_none(), "FSR uses built-in RCAS");
+        let late = pass.copy(&device, &desc, Mode::Nis, false).unwrap();
+        trim_disabled_for(|| crate::dlss::FSR);
+        assert!(pass.copy.lock().unwrap().is_none(), "late NIS preparation");
+        drop(late);
+        // SAFETY: recorded lists retain their own COM reference.
+        assert_eq!(unsafe { recorded.GetDesc() }.Width, 128);
+        ask(0.0);
+        trim_disabled();
     }
 
     #[test]
@@ -1235,9 +1306,9 @@ mod tests {
         let recorded = Arc::new(1);
         let weak = Arc::downgrade(&recorded);
         let cache = Mutex::new(Some((recorded.clone(), Mode::Nis)));
-        assert!(take_disabled_copy(&asked, &cache).is_none());
+        assert!(take_disabled_copy(&asked, &cache, || false).is_none());
         asked.store(0, Release);
-        drop(take_disabled_copy(&asked, &cache));
+        drop(take_disabled_copy(&asked, &cache, || false));
         assert!(cache.lock().unwrap().is_none());
         assert!(weak.upgrade().is_some());
         drop(recorded);
@@ -1250,10 +1321,10 @@ mod tests {
         let cache = Mutex::new(Some((42, Mode::Cas)));
         asked.store(0, Release);
         asked.store(0.7f32.to_bits(), Release);
-        assert!(take_disabled_copy(&asked, &cache).is_none());
+        assert!(take_disabled_copy(&asked, &cache, || false).is_none());
         asked.store(0, Release);
-        assert_eq!(take_disabled_copy(&asked, &cache), Some((42, Mode::Cas)));
-        assert!(take_disabled_copy(&asked, &cache).is_none());
+        assert_eq!(take_disabled_copy(&asked, &cache, || false), Some((42, Mode::Cas)));
+        assert!(take_disabled_copy(&asked, &cache, || false).is_none());
     }
 
     #[test]

@@ -860,7 +860,7 @@ fn scheduler() -> Option<&'static Scheduler> {
             work: Condvar::new(),
             finished: Condvar::new(),
         });
-        let parallelism = std::thread::available_parallelism().map_or(4, |n| n.get());
+        let parallelism = larp_core::processors().map_or(4, |n| n.get());
         let ecores = crate::modules::placement::background_ecores_count();
         let explicit = std::env::var("LARP_DSTORAGE_WORKERS")
             .or_else(|_| std::env::var("DARNER_DSTORAGE_WORKERS"))

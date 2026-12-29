@@ -245,7 +245,7 @@ use std::time::Instant;
 use windows::Win32::Graphics::Direct3D12::*;
 
 use crate::descriptor::View;
-use crate::host::{FastHash, FastMap};
+use crate::host::{FastHash, FastMap, Reuse};
 use crate::texevents::{Hosted, Shape};
 
 /// The bit every handle has set and no address has.
@@ -726,6 +726,8 @@ struct Slot {
 
 #[derive(Default)]
 pub(crate) struct Mips {
+    /// Temporary ownership between unlocking OPS and updating readbacks.
+    submitted: Vec<(u64, Arc<Hosted>)>,
     slots: Vec<Slot>,
     free: VecDeque<u32>,
     /// By the address of their bytes.
@@ -781,7 +783,7 @@ unsafe impl Send for Op {}
 struct Operations {
     ops: Vec<Op>,
     // Parallel to just the loaded Shows, in the same critical section.
-    // The host passes only handles back to sent(). Never reconstruct the
+    // The host only reports whether it sent a Shows. Never reconstruct the
     // submitted destination from a possibly newer Record::shown.
     // One outstanding destination per live loaded handle: maintenance
     // requires readback.on_card(shown) before another move. Free cancels
@@ -1695,7 +1697,7 @@ pub(crate) fn prepare_burst(ops: &[Op]) {
     // failed thread start, normal inline resolution covers the remainder.
     static HELPERS: OnceLock<Vec<Ahead<Vec<Arc<Hosted>>>>> = OnceLock::new();
     let helpers = HELPERS.get_or_init(|| {
-        let cpus = std::thread::available_parallelism().map_or(1, |n| n.get());
+        let cpus = larp_core::processors().map_or(1, |n| n.get());
         (0..burst_workers(cpus))
             .filter_map(|_| Ahead::start("larp-mips-burst", 1, |batch: Vec<Arc<Hosted>>| {
                 for h in batch {
@@ -1932,7 +1934,7 @@ impl<T> Drop for Workers<T> {
 
 impl<T: Send + 'static> Workers<T> {
     fn start(name: &'static str, capacity: usize, work: fn(T)) -> Option<Self> {
-        let logical = std::thread::available_parallelism().map_or(1, |n| n.get());
+        let logical = larp_core::processors().map_or(1, |n| n.get());
         let queue = Arc::new(WorkQueue::new(capacity));
         let mut started = false;
         for i in 0..pool_workers(logical) {
@@ -2753,9 +2755,10 @@ fn complete(
 fn exchange(handle: u64, r: &Record, first: u32, shape: Arc<Shape>, hosted: Arc<Hosted>, mut ops: Vec<Op>) {
     add(EXCHANGED, 1);
     let mut queued = OPS.lock().unwrap_or_else(|e| e.into_inner());
-    crate::texevents::handle_shows(handle, r.key, first, shape, hosted.clone());
+    let loaded = r.loaded.is_some();
+    crate::texevents::handle_shows(handle, r.key, first, shape, hosted.clone(), loaded);
     queued.ops.append(&mut ops);
-    queued.show(handle, hosted, r.loaded.is_some());
+    queued.show(handle, hosted, loaded);
 }
 
 /// A plain image of a texture's level ([`cpu_image`]: level 0;
@@ -3486,11 +3489,11 @@ impl<T, U> Readback<T, U> {
         Ok(self)
     }
 
-    fn submitted(&mut self, shown: &Arc<T>) {
+    fn submitted(&mut self, shown: Arc<T>) {
         match self {
             Self::Unavailable => {}
-            Self::Upload(_, partial) => *self = Self::Card(shown.clone(), partial.take()),
-            Self::Card(source, _) => *source = shown.clone(),
+            Self::Upload(_, partial) => *self = Self::Card(shown, partial.take()),
+            Self::Card(source, _) => *source = shown,
         }
     }
 
@@ -3679,12 +3682,12 @@ fn insert_loaded(m: &mut Mips, r: Record, detile: Option<LoadedDetile>, upload: 
     let Some((_, shape, hosted)) = &r.shown else { return (handle, None) };
     if let Some(detile) = detile {
         let job = LoadedJob::register(handle, detile);
-        crate::texevents::handle_shows(handle, r.key, 0, shape.clone(), hosted.clone());
+        crate::texevents::handle_shows(handle, r.key, 0, shape.clone(), hosted.clone(), true);
         return (handle, Some(job));
     } else if let Some(upload) = upload {
         // The entry and the inline detile's ops publish together.
         let mut queued = OPS.lock().unwrap_or_else(|e| e.into_inner());
-        crate::texevents::handle_shows(handle, r.key, 0, shape.clone(), hosted.clone());
+        crate::texevents::handle_shows(handle, r.key, 0, shape.clone(), hosted.clone(), true);
         queued.ops.push(upload);
         queued.show(handle, hosted.clone(), true);
     } else {
@@ -4200,18 +4203,19 @@ fn drain_sent(m: &mut Mips) {
     if start == end {
         return;
     }
-    let ready = {
+    {
         let mut q = OPS.lock().unwrap_or_else(|e| e.into_inner());
         let n = q.loaded.partition_point(|&(serial, ..)| serial <= end);
-        q.loaded.drain(..n).collect::<Vec<_>>()
-    };
-    for (_, handle, hosted) in ready {
-        if let Ok(r) = record(m, handle)
+        m.submitted.extend(q.loaded.drain(..n).map(|(_, handle, hosted)| (handle, hosted)));
+    }
+    for (handle, hosted) in m.submitted.drain(..) {
+        if let Ok(r) = record_in(&mut m.slots, handle)
             && let Some(l) = r.loaded.as_mut()
         {
-            l.readback.submitted(&hosted);
+            l.readback.submitted(hosted);
         }
     }
+    m.submitted.reuse();
     APPLIED.store(end, Relaxed);
 }
 
@@ -4228,8 +4232,8 @@ fn try_drain_sent() -> bool {
 /// Publish only after ExecuteCommandLists. There is no per-submit backlog:
 /// the atomic prefix covers all earlier batches, and the worker needs at
 /// most one outstanding wake, including behind a raw maintenance lock.
-pub(crate) fn sent(handles: &[u64]) {
-    if handles.is_empty() {
+pub(crate) fn sent(has_shows: bool) {
+    if !has_shows {
         return;
     }
     let end = TAKEN.load(Relaxed);
@@ -5014,7 +5018,7 @@ mod loaded_tests {
         assert!(matches!(take().as_slice(),
             [Op::Upload { into, .. }, Op::Shows { handle: h, hosted }]
                 if *h == handle && Arc::ptr_eq(into, texture) && Arc::ptr_eq(hosted, texture)));
-        sent(&[handle]);
+        sent(true);
         field_names(handle, false);
     }
 
@@ -5026,6 +5030,23 @@ mod loaded_tests {
         let (handle, _) = with_mips(|m| insert_loaded(m, r, None, Some(op)));
         assert_eq!(take().len(), 2);
         (handle, hosted)
+    }
+
+    #[test]
+    fn empty_prelude_leaves_the_taken_upload_pending() {
+        let _serial = serial();
+        let (handle, hosted) = queued_upload();
+        sent(false);
+        with_mips(|m| {
+            assert!(!record(m, handle).unwrap().loaded.as_ref().unwrap().readback.on_card(&hosted));
+        });
+        sent(true);
+        with_mips(|m| {
+            assert!(record(m, handle).unwrap().loaded.as_ref().unwrap().readback.on_card(&hosted));
+            assert!(m.submitted.is_empty());
+            assert!(m.submitted.capacity() > 0);
+        });
+        field_names(handle, false);
     }
 
     #[test]
@@ -5043,7 +5064,7 @@ mod loaded_tests {
         OPS.lock().unwrap().show(handle, next.clone(), true);
         let (done, returned) = mpsc::channel();
         let submit = std::thread::spawn(move || {
-            sent(&[handle]);
+            sent(true);
             done.send(()).unwrap();
         });
         // The timeout is a deadlock guard. Success requires completion
@@ -5060,10 +5081,10 @@ mod loaded_tests {
         assert_eq!(APPLIED.load(Relaxed), before + 1);
         assert!(record(m, handle).unwrap().loaded.as_ref().unwrap().readback.on_card(&first));
         assert_eq!(take().len(), 1);
-        sent(&[handle]);
+        sent(true);
         OPS.lock().unwrap().show(handle, last.clone(), true);
         assert_eq!(take().len(), 1);
-        sent(&[handle]);
+        sent(true);
         drop(guard);
         with_mips(|m| {
             assert_eq!(APPLIED.load(Relaxed), before + 3);
@@ -5082,12 +5103,12 @@ mod loaded_tests {
         r.loaded.as_mut().unwrap().readback = Readback::Card(initial.clone(), None);
         let handle = with_mips(|m| insert(m, r));
         OPS.lock().unwrap().show(handle, hosted.clone(), true);
-        sent(&[old]);
+        sent(true);
         with_mips(|m| {
             assert!(record(m, handle).unwrap().loaded.as_ref().unwrap().readback.on_card(&initial));
         });
         assert_eq!(take().len(), 1);
-        sent(&[handle]);
+        sent(true);
         with_mips(|m| {
             assert!(record(m, handle).unwrap().loaded.as_ref().unwrap().readback.on_card(&hosted));
         });
@@ -5105,7 +5126,7 @@ mod loaded_tests {
             let (done, returned) = mpsc::channel();
             scope.spawn(move || {
                 while begin.recv().is_ok() {
-                    sent(&[handle]);
+                    sent(true);
                     done.send(()).unwrap();
                 }
             });
@@ -5446,7 +5467,7 @@ mod row_tests {
         assert!(matches!(readback.for_parts(&[piece(0)]), Err(0)));
         assert!(matches!(readback.for_parts(&[piece(1)]), Ok(Readback::Upload(..))));
         for texture in [Arc::new(1), Arc::new(2)] {
-            readback.submitted(&texture);
+            readback.submitted(texture.clone());
             assert!(matches!(readback.for_parts(&[piece(0)]), Err(0)));
             assert!(readback.for_parts(&[piece(1)]).unwrap().on_card(&texture));
         }
@@ -5467,12 +5488,12 @@ mod row_tests {
             assert!(matches!(source.for_parts(&[piece(1), piece(3)]), Err(3)));
         };
         check(&readback);
-        readback.submitted(&texture);
+        readback.submitted(texture.clone());
         check(&readback);
         desc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE3D;
         let mut volume = Readback::from_upload((), &[piece(0), piece(1)], &desc);
         assert!(matches!(volume, Readback::Upload(_, None)));
-        volume.submitted(&texture);
+        volume.submitted(texture);
         assert!(matches!(volume, Readback::Card(_, None)));
     }
 
@@ -5482,13 +5503,13 @@ mod row_tests {
         let replacement = Arc::new(2);
         let mut readback = Readback::from_upload((), &[piece(0)], &D3D12_RESOURCE_DESC::default());
         assert!(!readback.on_card(&old));
-        readback.submitted(&old);
+        readback.submitted(old.clone());
         // The handle now shows the replacement but the coalesced list is pending.
         assert!(!readback.on_card(&replacement));
         let Readback::Card(source, None) = &readback else { panic!("lost the original texture") };
         let reader = source.clone();
         assert!(Arc::ptr_eq(&reader, &old));
-        readback.submitted(&replacement);
+        readback.submitted(replacement.clone());
         assert!(readback.on_card(&replacement));
         assert!(!readback.on_card(&old));
         assert_eq!(Arc::strong_count(&old), 2, "only the in-flight reader retains the old texture");
@@ -5497,7 +5518,7 @@ mod row_tests {
     #[test]
     fn an_exchange_without_an_upload_cannot_publish_uninitialized_bytes() {
         let mut readback = Readback::from_upload((), &[], &D3D12_RESOURCE_DESC::default());
-        readback.submitted(&Arc::new(1));
+        readback.submitted(Arc::new(1));
         assert!(matches!(readback, Readback::Unavailable));
     }
 

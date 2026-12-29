@@ -948,7 +948,8 @@ pub(crate) struct State {
     raw_list: u64,
     /// The state's place in the order of lists
     /// (`crate::descriptor::stage::Live`): live from its first bind of
-    /// tables through lists until the list has run or is reset, so the
+    /// tables through lists (its first bind of any kind where freed memory
+    /// is held, `crate::vendor::hold_freed`) until the list has run or is reset, so the
     /// staged slots its lists name stay what they show meanwhile, with
     /// nothing held for them.
     live: crate::descriptor::stage::Live,
@@ -2247,6 +2248,9 @@ fn promoted_take(got: crate::descriptor::stage::Got, steady_out: &mut bool) -> O
 #[derive(Default)]
 struct HeldRawBufs {
     ids: [usize; 4],
+    // Remember the last eviction so five owners with changing views
+    // cannot miss on every call. This ID also borrows its lifetime from held.
+    evicted: usize,
     next: usize,
 }
 
@@ -2255,7 +2259,12 @@ impl HeldRawBufs {
     fn hold(&mut self, id: usize, retain: impl FnOnce()) {
         debug_assert_ne!(id, 0);
         if !self.ids.contains(&id) {
-            retain();
+            // Advance the same four-entry FIFO even on a saved hold, so
+            // skipping a retain cannot create new misses later in the list.
+            if id != self.evicted {
+                retain();
+            }
+            self.evicted = self.ids[self.next];
             self.ids[self.next] = id;
             self.next = (self.next + 1) & 3;
         }
@@ -2463,14 +2472,23 @@ impl FlatBundleCache {
         if !allow_subranges || slots.is_empty() || self.copies.len() > 32 {
             return None;
         }
-        self.copies.iter().filter_map(|c| {
+        let mut best: Option<u32> = None;
+        for c in &self.copies {
             let len = usize::from(c.len);
-            if c.heap != heap || c.uav != uav || len <= slots.len() {
-                return None;
+            // Runs may come from different allocation tails. Only skip
+            // one if even its first slot cannot improve the lowest hit.
+            if c.heap != heap || c.uav != uav || len <= slots.len() || best.is_some_and(|b| c.first >= b) {
+                continue;
             }
-            let at = self.pool[c.offset..c.offset + len].windows(slots.len()).position(|part| part == slots)?;
-            c.first.checked_add(at as u32)
-        }).min()
+            let run = &self.pool[c.offset..c.offset + len];
+            // Reject unrelated windows before comparing the whole slice.
+            if let Some(at) = run.windows(slots.len()).position(|part| part[0] == slots[0] && part == slots)
+                && let Some(first) = c.first.checked_add(at as u32)
+            {
+                best = Some(best.map_or(first, |b| b.min(first)));
+            }
+        }
+        best
     }
 
     fn place(&mut self, idx: u32) {
@@ -2719,7 +2737,7 @@ impl PendingStage {
 const PROMOTED_STAGE_SETS: usize = 128;
 const PROMOTED_STAGE_WAYS: usize = 2;
 pub(crate) const PROMOTED_STAGE_MAX_TABLES: usize = 4;
-const PROMOTED_STAGE_MAX_ARGS: usize = 24;
+pub(crate) const PROMOTED_STAGE_MAX_ARGS: usize = 24;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct PromotedStageEpoch {
@@ -8924,6 +8942,13 @@ impl State {
     /// or root SRV could not be made.
     pub(crate) fn bind(&mut self, list: &HostList, p: &HostPipeline, compute: bool) -> bool {
         let _zone = larp_tracy::zone_fine!("draw: bind (pipeline, roots, tables)");
+        // Freed memory held for the lists that may read it: live from here,
+        // before any address is looked up, and not from the first tables
+        // read through lists only (`HostList::hold_copy` has the commands
+        // that bind nothing).
+        if crate::vendor::hold_freed() {
+            self.live.begin();
+        }
         // Only adjacent indirect binds can extend the preceding clamp.
         // An indirect call takes the candidate out before binding.
         self.clamp_run = None;
@@ -9049,20 +9074,8 @@ impl State {
                 list.keep(pso);
             }
         }
-        // Hoist per-draw invariant view-heap, live-serial, and epoch setup once
-        // across all stages (VS/MS + PS) instead of repeating it 2-3 times per draw.
-        let (mut any_lists, mut any_promoted_srvs, mut any_promoted_views, mut any_promoted_cbvs) =
-            (false, false, false, false);
-        for s in &p.stages {
-            any_lists |= s.plan.lists;
-            any_promoted_srvs |= !s.promoted_srvs.is_empty();
-            any_promoted_views |= s.plan.inline.is_some() || !s.promoted_table_srvs.is_empty()
-                || s.promoted_bundle.is_some()
-                || !s.promoted_table_uavs.is_empty()
-                || s.promoted_uav_bundle.is_some();
-            any_promoted_cbvs |= !s.promoted_cbvs.is_empty();
-        }
-        let list_ctx = if any_lists || any_promoted_views {
+        // Only the need for these checks is fixed. Resolve the live heap and epochs on every bind.
+        let list_ctx = if p.bindings.view_heap {
             match self.heaps[0] {
                 0 => None,
                 h => {
@@ -9085,7 +9098,7 @@ impl State {
         } else {
             None
         };
-        let hoisted_epochs = if any_lists || any_promoted_srvs || any_promoted_views || any_promoted_cbvs {
+        let hoisted_epochs = if p.bindings.epochs {
             let refresh_key = list.refresh_key();
             let indirect_epoch = sent_epochs.1;
             let stage_seq = crate::descriptor::stage::seq();
@@ -9096,7 +9109,7 @@ impl State {
             self.seen.sync_refresh(refresh_key.1);
             self.seen.sync_textures(sent_epochs.2);
             self.seen.objects_now();
-            if any_promoted_srvs {
+            if p.bindings.root_srvs {
                 self.prepare_srv_cache(refresh_key, indirect_epoch, buffer_seq);
             }
             if let Some((_, _, heap_key, Some(_), list_id, live_serial)) = list_ctx {
@@ -9208,18 +9221,11 @@ impl State {
             };
             self.sent.sync_epochs(compute, epochs(), p.static_data_params, p.rtas_params);
             let mut tokens = inline_bind::Tokens::default();
-            let has_promoted_views = v2.is_some() || !stage.promoted_table_srvs.is_empty()
-                || stage.promoted_bundle.is_some()
-                || !stage.promoted_table_uavs.is_empty()
-                || stage.promoted_uav_bundle.is_some();
-            let promoted_read_only = stage.promoted_table_uavs.is_empty() && stage.promoted_uav_bundle.is_none();
-            let promoted_total_args = stage.promoted_srvs.len()
-                + stage.promoted_table_srvs.len()
-                + usize::from(stage.promoted_bundle.is_some())
-                + stage.promoted_cbvs.len();
+            let bindings = p.bindings.stage(stage_index, stage);
+            let has_promoted_views = bindings.views;
+            let promoted_read_only = bindings.read_only;
             let eligible_but_for_uavs = promoted_cache_on
-                && promoted_total_args > 0
-                && promoted_total_args <= PROMOTED_STAGE_MAX_ARGS
+                && bindings.fits_cache
                 && (!has_promoted_views || list_ctx.is_some());
             let stage_cache_eligible = eligible_but_for_uavs && promoted_read_only && plan.inline.is_none();
             if counting
@@ -9885,6 +9891,26 @@ impl State {
                 }
                 #[cfg(feature = "diagnostics")]
                 crate::nullviews::root_made(stage.shader.stage, &stage.shader.hash);
+            }
+            if let Some(param) = stage.nvapi_extn_param {
+                let Some((_, host, heap_key, ..)) = list_ctx else {
+                    once!("dispatch: dropped, NVAPI op98 extension table without a bound view heap");
+                    return false;
+                };
+                let key = (heap_key, 0xFF);
+                let slot = if let Some(&slot) = self.null_shape_slots.get(&key) {
+                    slot
+                } else {
+                    let Some(slot) = self.single(heap_key, host) else {
+                        once!("dispatch: dropped, no free dynamic slot for NVAPI op98 extension table");
+                        return false;
+                    };
+                    crate::rt::nvapi::null_extn_view(host, slot);
+                    self.null_shape_slots.insert(key, slot);
+                    slot
+                };
+                // SAFETY: an open list; `slot` holds a null 256-byte structured UAV in the bound view heap.
+                unsafe { self.sent.set(list, compute, param, Arg::Table, host.gpu_handle(slot).ptr) };
             }
         }
         self.sent.sync_epochs(compute, epochs(), p.static_data_params, p.rtas_params);
@@ -15595,6 +15621,7 @@ impl State {
         self.host_views.retain(|key, index| keep(key.heap(), *index));
         self.const_raw_srv.retain(|&(heap, ..), index| keep(heap, *index));
         self.table_srv_slot_cache.retain(|&(heap, ..), binding| keep(heap, binding.slot));
+        self.null_shape_slots.retain(|&(heap, _), index| keep(heap, *index));
         self.last_list_view = (0, 0, 0);
         self.singles = singles;
         self.bundle_slots = bundle_slots;
@@ -22522,6 +22549,38 @@ mod promoted_stage_cache_tests {
     }
 
     #[test]
+    fn held_raw_bufs_remembers_the_last_eviction_until_reset() {
+        let mut held = HeldRawBufs::default();
+        let mut owners = Vec::new();
+        for id in (1..=5).cycle().take(512) {
+            held.hold(id, || owners.push(id));
+        }
+        assert_eq!(owners, [1, 2, 3, 4, 5]);
+        // After 512 writes the last four were 4, 5, 1, 2.
+        held.hold(6, || owners.push(6));
+        held.hold(4, || panic!("last eviction"));
+        held.hold(3, || owners.push(3));
+        assert_eq!(owners, [1, 2, 3, 4, 5, 6, 3]);
+    }
+
+    #[test]
+    fn held_raw_bufs_saved_holds_still_advance_the_fifo() {
+        // Treating the evicted ID as a normal hit can cause extra misses later.
+        let mut held = HeldRawBufs::default();
+        let mut fifo = [0; 4];
+        let mut next = 0;
+        for id in [1, 2, 3, 4, 5, 1, 2, 3, 6, 1, 2, 3, 4, 5, 6] {
+            let miss = !fifo.contains(&id);
+            if miss {
+                fifo[next] = id;
+                next = (next + 1) % fifo.len();
+            }
+            held.hold(id, || assert!(miss));
+            assert_eq!(held.ids, fifo);
+        }
+    }
+
+    #[test]
     fn held_raw_bufs_dedups_within_list_and_clears_on_reset_and_rollback() {
         let mut state = State::default();
         let mut holds = Vec::new();
@@ -22533,8 +22592,13 @@ mod promoted_stage_cache_tests {
         state.begin_raw_list(1);
         state.held_raw_bufs.hold(5, || panic!("same list"));
         for reset in LIST_RESETS {
+            for id in 1..=5 {
+                state.held_raw_bufs.hold(id, || {});
+            }
+            assert_ne!(state.held_raw_bufs.evicted, 0);
             reset(&mut state);
             assert_eq!(state.held_raw_bufs.ids, [0; 4]);
+            assert_eq!(state.held_raw_bufs.evicted, 0);
             state.held_raw_bufs.hold(5, || holds.push(5));
             state.held_raw_bufs.hold(5, || panic!("second hold"));
         }
@@ -22573,6 +22637,26 @@ mod promoted_stage_cache_tests {
         assert_eq!(cache.copies.len(), 1);
         assert_eq!(cache.pool, slots);
         assert_eq!(std::mem::size_of_val(&cache.buckets[0]), 8);
+    }
+
+    #[test]
+    fn bundle_subranges_choose_the_lowest_valid_slot_across_runs() {
+        let mut cache = FlatBundleCache::default();
+        let slots = [9, 4];
+        for (first, run) in [
+            (90, [9, 4, 9, 4]),
+            (89, [9, 2, 9, 4]),
+            (110, [9, 4, 2, 3]),
+            (u32::MAX, [9, 3, 9, 4]),
+        ] {
+            cache.insert(17, 7, false, &run, first);
+        }
+        assert_eq!(cache.lookup_with(17, 7, false, &slots, true), Some(90));
+        cache.insert(17, 7, false, &[1, 9, 4, 2], 40);
+        assert_eq!(cache.lookup_with(17, 7, false, &slots, true), Some(41));
+        assert_eq!(cache.lookup_with(17, 7, false, &slots, false), None);
+        cache.insert(17, 7, false, &slots, 220);
+        assert_eq!(cache.lookup_with(17, 7, false, &slots, true), Some(220));
     }
 
     #[test]

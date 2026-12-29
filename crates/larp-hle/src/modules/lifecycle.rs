@@ -247,11 +247,13 @@ pub(crate) fn window_gone() {
 }
 
 /// Stop accepting async saves and drain pending commits while the save
-/// workers are still running. Flush window placement after the game saves.
+/// workers are still running. Flush window placement and the final hitch
+/// summary after the game saves, while logging is still available.
 /// Call only when the title is ending.
 pub fn drain_saves() {
     super::xgamesave::shutdown();
     larp_gpu::windowplace::flush();
+    larp_gpu::device::Device::flush_hitch_log();
 }
 
 /// Suspends the title as the console does when it ends it, runs `then`

@@ -180,7 +180,12 @@ fn discard_ray_distances(this: This) {
     }
     let ids: Vec<u64> = {
         let recorded = locked_recording(this);
-        recorded.host.iter().chain(recorded.earlier.iter().map(|p| &p.host)).map(|h| h.id()).collect()
+        recorded
+            .host
+            .iter()
+            .chain(recorded.earlier.iter().map(|p| &p.host))
+            .filter_map(|h| h.host.as_deref().map(crate::host::HostList::id))
+            .collect()
     };
     ids.into_iter().for_each(crate::rr::hit::discard_recording);
 }
@@ -211,7 +216,7 @@ fn with_back_state(back: &mut Recorded, f: impl FnOnce(&crate::host::HostList, &
 /// is a host GPU.
 pub(crate) fn with_state(this: This, f: impl FnOnce(&crate::host::HostList, &mut crate::draw::State)) {
     // A title list written down: the list of ours, its stream translated so far.
-    let this = thin::for_external(this);
+    let (this, _call) = thin::for_external(this);
     if this.is_null() {
         return;
     }
@@ -228,10 +233,31 @@ pub(crate) fn tables_done(lists: &[This]) {
         if this.is_null() {
             continue;
         }
-        let mut list = locked_recording(this);
-        if !waits_in(&list) {
-            list.tables_done();
-        }
+        let lives: smallvec::SmallVec<[crate::descriptor::stage::Live; 2]> = {
+            let mut list = locked_recording(this);
+            if !waits_in(&list) {
+                list.tables_done();
+                list.earlier
+                    .iter()
+                    .map(|p| &p.host)
+                    .chain(list.host.as_ref())
+                    .map(|h| h.take_live())
+                    .collect()
+            } else {
+                smallvec::SmallVec::new()
+            }
+        };
+        drop(lives);
+    }
+}
+
+/// The list of ours `this` stands in the order of lists from where `live`
+/// began, if that is before its own place: the title wrote its calls down
+/// then, and they were made on this list later (`thin`).
+pub(super) fn hand_live(this: This, live: crate::descriptor::stage::Live) {
+    let host = locked_recording(this).host.clone();
+    if let Some(host) = host {
+        host.live_since(live);
     }
 }
 
@@ -261,21 +287,21 @@ impl std::ops::Deref for Borrowed {
     }
 }
 
-/// A recording method borrows only until its next call on this list.
+/// Called on direct lists and translator backs. External callers must
+/// drain a thin front and keep the guard for the whole borrow.
 #[inline]
 fn recording_host<'a>(this: This) -> Option<&'a crate::host::HostList> {
-    let this = thin::for_external(this);
-    if this.is_null() {
+    if this.is_null() || thin::is_front(this) {
         return None;
     }
-    // SAFETY: the sole recorder owns the back after for_external drains it.
+    // SAFETY: the sole recorder owns the back.
     unsafe { recording(this) }.host.as_deref().map(std::ops::Deref::deref)
 }
 
 /// Queue diagnostics can overlap a detach by another queue.
 #[cfg(any(test, feature = "diagnostics"))]
 pub(crate) fn host_list(this: This) -> Option<Borrowed> {
-    let this = thin::for_external(this);
+    let (this, _call) = thin::for_external(this);
     if this.is_null() {
         return None;
     }
@@ -317,6 +343,9 @@ pub(super) fn release_back(this: This) -> bool {
     }
     // Only the final borrower may join a parked close and release allocators.
     // Do that off-lock, even when the shell will fit in BACKS.
+    for lease in earlier.iter().map(|part| &part.host).chain(host.iter()) {
+        drop(lease.take_live());
+    }
     drop((buffers, gate, uploads, earlier, host));
     pristine
 }
@@ -333,7 +362,7 @@ pub(crate) fn with_recording<R>(
     f: impl FnOnce(&crate::host::HostList, &mut crate::draw::State) -> R,
 ) -> Option<R> {
     // A title list written down (its table is not one of the two below): the list of ours.
-    let this = if this.is_null() { this } else { thin::for_external(this) };
+    let (this, _call) = thin::for_external(this);
     if this.is_null() {
         return None;
     }
@@ -532,6 +561,7 @@ pub(crate) fn recycle(lists: Vec<Detached>, ran: &[usize]) {
             state.clear();
             keep_spare_state(state);
         }
+        drop(host.take_live());
         drop(_uploads);
         if !remaining.any(|&index| index == i) && !ran.contains(&i) {
             #[cfg(feature = "diagnostics")]
@@ -553,11 +583,52 @@ struct HostLease {
     // Only set on a closed repeat placeholder or a settled back being
     // retired. Neither can ever be opened again through this lease.
     reclaimable: std::sync::atomic::AtomicBool,
+    #[cfg(test)]
+    stub_live: Mutex<crate::descriptor::stage::Live>,
 }
 
 impl HostLease {
     fn new(host: Box<crate::host::HostList>) -> Arc<Self> {
-        Arc::new(Self { host: Some(host), sent: false.into(), ran: false.into(), reclaimable: false.into() })
+        Arc::new(Self {
+            host: Some(host),
+            sent: false.into(),
+            ran: false.into(),
+            reclaimable: false.into(),
+            #[cfg(test)]
+            stub_live: Mutex::default(),
+        })
+    }
+
+    fn live_since(&self, live: crate::descriptor::stage::Live) {
+        if let Some(host) = self.host.as_deref() {
+            host.live_since(live);
+            return;
+        }
+        #[cfg(test)]
+        {
+            let mut live = live;
+            {
+                let mut own = self.stub_live.lock().unwrap_or_else(|e| e.into_inner());
+                if own.serial() == 0 || (live.serial() != 0 && live.serial() < own.serial()) {
+                    std::mem::swap(&mut *own, &mut live);
+                }
+            }
+            drop(live);
+        }
+        #[cfg(not(test))]
+        drop(live);
+    }
+
+    fn take_live(&self) -> crate::descriptor::stage::Live {
+        if let Some(host) = self.host.as_deref() {
+            return host.take_live();
+        }
+        #[cfg(test)]
+        {
+            std::mem::take(&mut *self.stub_live.lock().unwrap_or_else(|e| e.into_inner()))
+        }
+        #[cfg(not(test))]
+        crate::descriptor::stage::Live::default()
     }
 
     fn repeat(compute: bool) -> Option<Arc<Self>> {
@@ -1160,7 +1231,7 @@ extern "system" fn list_type(this: This) -> u32 {
 }
 extern "system" fn close(this: This) -> HRESULT {
     let _zone = larp_tracy::zone!("list: close");
-    let this = thin::for_external(this);
+    let (this, _call) = thin::for_external(this);
     if !this.is_null() {
         // SAFETY: the title passes one of our lists; closed on its recording thread.
         let list = unsafe { recording(this) };
@@ -1327,7 +1398,7 @@ fn seal_tail(this: This) -> bool {
 /// `LARP_DEFER_CLOSE`). Whether it was.
 fn close_left_open(this: This) -> bool {
     let host = locked_recording(this).host.clone();
-    host.is_some_and(|host| host.close_left_open())
+    host.as_ref().and_then(|lease| lease.host.as_deref()).is_some_and(|host| host.close_left_open())
 }
 
 /// A resource barrier as titles pass it: type, flags, then a resource and
@@ -2119,6 +2190,7 @@ pub(crate) fn copy_into_block(
     footprint: windows::Win32::Graphics::Direct3D12::D3D12_PLACED_SUBRESOURCE_FOOTPRINT,
 ) -> bool {
     use windows::Win32::Graphics::Direct3D12::*;
+    let (this, _call) = thin::for_external(this);
     let (Some(list), Some(copy)) = (recording_host(this), crate::resource::host_copy(resource)) else {
         return false;
     };
@@ -3023,10 +3095,29 @@ fn count_dispatch() {
     count_dispatches(1);
 }
 
+const DISPATCH: u32 = 2;
+
+// Adapted from Rssln-0o0 / vodka-rdna 941f5847 (GPL-3.0-or-later).
+fn indirect_records(
+    spec: (u32, u32, u32),
+    argument_buffer: Option<crate::indirect::Buffer>,
+    counted: bool,
+    count_buffer: Option<crate::indirect::Buffer>,
+    rejected_draw: impl FnOnce(),
+) -> Option<crate::indirect::Records> {
+    let records = argument_buffer
+        .filter(|_| !counted || count_buffer.is_some())
+        .and_then(|src| crate::indirect::records(spec, src, count_buffer));
+    if records.is_none() && spec.0 != DISPATCH {
+        rejected_draw();
+    }
+    records
+}
+
 /// `back`: the list of ours the execution is recorded into (none: it is
 /// only counted as dropped).
 fn execute_indirect_back(
-    back: Option<&mut Recorded>,
+    mut back: Option<&mut Recorded>,
     signature: This,
     max: u32,
     arguments: This,
@@ -3046,33 +3137,57 @@ fn execute_indirect_back(
             offset,
         })
     };
-    let source = buffer(arguments, offset);
-    let counter = buffer(count, count_offset);
+    let argument_buffer = buffer(arguments, offset);
+    let count_buffer = buffer(count, count_offset);
     let mut ran = false;
     if let [[kind, ..]] = args {
-        const DISPATCH: u32 = 2;
         const DISPATCH_SINGLE: u32 = 105;
         let kind = if *kind == DISPATCH_SINGLE { DISPATCH } else { *kind };
         let spec = (kind, stride, max);
-        let records = source
-            .filter(|_| count.is_null() || counter.is_some())
-            .and_then(|src| crate::indirect::records(spec, src, counter));
-        // A valid zero-count command reads no argument records and cannot
-        // affect a query. In particular, offset == width needs no shadow.
-        if max == 0 && records.is_some() {
-            return;
-        }
-        #[cfg(feature = "diagnostics")]
-        if records.is_none() {
+        let records = indirect_records(
+            spec,
+            argument_buffer,
+            !count.is_null(),
+            count_buffer,
+            || {
+                if let Some(back) = back.as_deref_mut() {
+                    with_back_state(back, |list, s| s.queried(list, false));
+                }
+            },
+        );
+        let Some(records) = records else {
+            static WARNED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+            if !WARNED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                let argument_bytes = u64::from(stride) * u64::from(max);
+                tracing::warn!(
+                    signature = ?args,
+                    stride,
+                    max,
+                    argument_offset = offset,
+                    argument_bytes,
+                    argument_width = ?argument_buffer.map(|b| b.width),
+                    count_offset,
+                    count_width = ?count_buffer.map(|b| b.width),
+                    "ExecuteIndirect rejected an invalid buffer range"
+                );
+            }
+            #[cfg(feature = "diagnostics")]
             crate::pipeline::note_why(format!(
                 "invalid indirect buffers: kind {kind}, stride {stride}, max {max}, offset {offset}, width {:?}, count offset {count_offset}, count width {:?}",
-                source.map(|b| b.width),
-                counter.map(|b| b.width),
+                argument_buffer.map(|b| b.width),
+                count_buffer.map(|b| b.width),
             ));
+            INDIRECT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            return;
+        };
+        // A valid zero-count command reads no argument records and cannot
+        // affect a query. In particular, offset == width needs no shadow.
+        if max == 0 {
+            return;
         }
         if let Some(back) = back {
             with_back_state(back, |list, s| {
-                ran = records.is_some_and(|r| s.execute_indirect(list, spec, r, rr_frame));
+                ran = s.execute_indirect(list, spec, records, rr_frame);
                 if kind != DISPATCH {
                     s.queried(list, ran);
                 }
@@ -3080,7 +3195,15 @@ fn execute_indirect_back(
         }
     }
     if !ran {
-        indirect_dropped(signature, stride, args, max, source, offset, !count.is_null());
+        indirect_dropped(
+            signature,
+            stride,
+            args,
+            max,
+            argument_buffer,
+            offset,
+            !count.is_null(),
+        );
     }
 }
 
@@ -3149,7 +3272,7 @@ extern "system" fn execute_indirect(
 ) {
     count_draw();
     // A title list written down: the list of ours, its stream translated so far.
-    let this = thin::for_external(this);
+    let (this, _call) = thin::for_external(this);
     // SAFETY: the sole recorder owns this list, with nothing left to translate.
     let back = (!this.is_null()).then(|| unsafe { recording(this) });
     execute_indirect_back(
@@ -3579,7 +3702,7 @@ pub use thin::{
     update_dstorage_pressure,
 };
 pub use thin::dstorage_backlog;
-pub(crate) use thin::{Called, DetileQueued, WorkerSlot, defer_rr_evaluate, inline_compile, is_front, pack_owner, rr_early, translating, unpack_owner};
+pub(crate) use thin::{Called, DetileQueued, Recording, WorkerSlot, defer_rr_evaluate, inline_compile, is_front, pack_owner, retire_idle, rr_early, translating, unpack_owner};
 
 /// Configured Windows priority of the list translators, without starting them.
 pub fn translator_priority() -> i32 {
@@ -3660,6 +3783,34 @@ pub(crate) fn submitted_as(this: This) -> This {
 #[cfg(test)]
 mod legacy_tests {
     use super::*;
+
+    #[test]
+    fn rejected_indirect_ranges_notify_graphics_queries_only() {
+        use crate::indirect::Buffer;
+
+        let args = Buffer {
+            base: 4096,
+            width: 16,
+            offset: 0,
+        };
+        let short = Buffer { width: 8, ..args };
+        let count = Buffer { offset: 16, ..args };
+        for (kind, source, counted, counter, valid, notify) in [
+            (0, short, false, None, false, true),
+            (0, args, true, Some(count), false, true),
+            (0, args, true, None, false, true),
+            (DISPATCH, short, false, None, false, false),
+            (10, short, false, None, false, true),
+            (0, args, false, None, true, false),
+        ] {
+            let mut notified = false;
+            let records = indirect_records((kind, 16, 1), Some(source), counted, counter, || {
+                notified = true
+            });
+            assert_eq!(records.is_some(), valid);
+            assert_eq!(notified, notify);
+        }
+    }
 
     #[test]
     fn alias_resolution_commits_both_owners_or_neither() {
@@ -3858,6 +4009,9 @@ mod legacy_tests {
 mod wait_tests;
 
 #[cfg(test)]
+pub(crate) use thin::parked_thin_for_test;
+
+#[cfg(test)]
 pub(crate) fn release_back_for_test(state: &mut Box<crate::draw::State>) {
     let mut back = back_list_boxed(0);
     let list = back.recorded.get_mut().unwrap();
@@ -3874,7 +4028,13 @@ mod lease_tests {
     use std::sync::atomic::Ordering::Relaxed;
 
     pub(super) fn stub() -> Arc<HostLease> {
-        Arc::new(HostLease { host: None, sent: false.into(), ran: false.into(), reclaimable: false.into() })
+        Arc::new(HostLease {
+            host: None,
+            sent: false.into(),
+            ran: false.into(),
+            reclaimable: false.into(),
+            stub_live: Mutex::default(),
+        })
     }
 
     fn detached(host: Arc<HostLease>) -> Detached {

@@ -581,6 +581,8 @@ pub(crate) struct Stage {
     pub(crate) shader: Arc<Shader>,
     /// The root parameter of its user data, and its size in dwords.
     pub(crate) user_data: Option<(u32, u32)>,
+    /// The 1-DWORD descriptor table for NVAPI shader-extension fake UAV (`u127, space99`).
+    pub(crate) nvapi_extn_param: Option<u32>,
     /// Root parameters of its root views: (title root parameter, ours).
     pub(crate) root_cbvs: Vec<(u8, u32)>,
     /// Promoted static table CBVs: (table root parameter, table entry index, ours).
@@ -1240,6 +1242,7 @@ pub(crate) struct HostPipeline {
     built: BuiltPipeline,
     /// Record-time decisions for the final selection of stages and translations.
     pub(crate) indirect: crate::indirect::PipelineFlags,
+    pub(crate) bindings: BindingPlan,
     /// The raw reflection form of one of Beer RR's five programs.
     pub(crate) raw: Option<Box<super::rr_raw::RawSibling>>,
     /// Whether any thread has finished binding the stock PSO yet ([`FirstBind`]).
@@ -1249,6 +1252,65 @@ pub(crate) struct HostPipeline {
     /// Parallel to built.stages, empty unless sharing or content replay needs it.
     pub(crate) view_uses: Box<[StageViews]>,
     pub(crate) share_inputs: bool,
+}
+
+// 2026-12-26: prepare binding decisions with the final pipeline, following
+// CoinTosser and contributors' Hustler (GPL-3.0-or-later), via Darner.
+// https://git.gtahub.st/skodar/CoinTosser/src/commit/9defafee4e0b46765a5570410f801e10ba3e9fa3/crates/hustler-pc/src/render/plan.rs
+/// Only the shape of a bind. Heap availability, epochs and cache hits stay live.
+#[derive(Default)]
+pub(crate) struct BindingPlan {
+    pub(crate) view_heap: bool,
+    pub(crate) epochs: bool,
+    pub(crate) root_srvs: bool,
+    // Compute, or vertex/mesh and an optional pixel stage (including a quad variant).
+    stages: [StageBindings; 2],
+}
+
+#[derive(Clone, Copy, Default)]
+pub(crate) struct StageBindings {
+    pub(crate) views: bool,
+    /// Only promoted UAVs affect this decision.
+    pub(crate) read_only: bool,
+    pub(crate) fits_cache: bool,
+}
+
+impl StageBindings {
+    fn new(stage: &Stage) -> Self {
+        let read_only = stage.promoted_table_uavs.is_empty() && stage.promoted_uav_bundle.is_none();
+        let views = stage.plan.inline.as_ref().is_some_and(|p| p.v2)
+            || !stage.promoted_table_srvs.is_empty() || stage.promoted_bundle.is_some() || !read_only;
+        let args = stage.promoted_srvs.len() + stage.promoted_table_srvs.len()
+            + usize::from(stage.promoted_bundle.is_some()) + stage.promoted_cbvs.len();
+        Self { views, read_only, fits_cache: (1..=crate::draw::PROMOTED_STAGE_MAX_ARGS).contains(&args) }
+    }
+}
+
+impl BindingPlan {
+    fn new(stages: &[Stage]) -> Self {
+        let mut plan = Self::default();
+        for (i, stage) in stages.iter().enumerate() {
+            let binding = StageBindings::new(stage);
+            // Both inline versions request heap setup. Only v2 itself adds promoted views.
+            plan.view_heap |= stage.plan.lists
+                || stage.plan.inline.is_some()
+                || binding.views
+                || stage.nvapi_extn_param.is_some();
+            plan.root_srvs |= !stage.promoted_srvs.is_empty();
+            plan.epochs |= !stage.promoted_cbvs.is_empty();
+            if let Some(slot) = plan.stages.get_mut(i) {
+                *slot = binding;
+            }
+        }
+        plan.epochs |= plan.view_heap || plan.root_srvs;
+        plan
+    }
+
+    #[inline]
+    pub(crate) fn stage(&self, index: usize, stage: &Stage) -> StageBindings {
+        // If the builder grows another stage, keep binding it directly.
+        self.stages.get(index).copied().unwrap_or_else(|| StageBindings::new(stage))
+    }
 }
 
 /// Index into the finished stage's consumer arrays. They already carry
@@ -1303,7 +1365,8 @@ fn content_read_only(stage: &Stage, static_data: u64) -> bool {
     !t.stores && !t.stores_by_address && !t.stores_images && !t.replaced
         && !t.used.iter().any(|r| r.kind == larp_shader::ResourceType::Uav)
         && stage.root_uavs.is_empty() && stage.promoted_table_uavs.is_empty()
-        && stage.promoted_uav_bundle.is_none() && stage.plan.inline.is_none()
+        && stage.promoted_uav_bundle.is_none() && stage.nvapi_extn_param.is_none()
+        && stage.plan.inline.is_none()
         && stage.promoted_srvs.iter().all(|v| stable(v.4))
         && stage.promoted_table_srvs.iter().all(|v| stable(v.4))
         && stage.promoted_cbvs.iter().all(|v| stable(v.2))
@@ -1681,13 +1744,14 @@ impl HostPipeline {
             &built.stages, crate::draw::bind_unified(),
             crate::draw::promoted_content_replay_enabled().then_some(static_data_params),
         );
+        let bindings = BindingPlan::new(&built.stages);
         let indirect = crate::indirect::PipelineFlags::new(&built.stages);
         let raw = match &built.stages[..] {
             [stage] if built.compute => super::rr_raw::RawSibling::of(stage, &built.root),
             _ => None,
         };
         Some(HostPipeline {
-            built, indirect, raw, first_bind: FirstBind::default(), static_data_params, rtas_params, view_uses, share_inputs,
+            built, indirect, bindings, raw, first_bind: FirstBind::default(), static_data_params, rtas_params, view_uses, share_inputs,
         })
     }
 }
@@ -1853,6 +1917,7 @@ impl HostPipeline {
             return refuse("graphics state not kept (plain description)", shaders);
         }
         let host = host()?;
+        crate::rt::nvapi::warm(&host.device);
         let any_stage_stores = stages
             .iter()
             .enumerate()
@@ -1895,6 +1960,7 @@ impl HostPipeline {
             let mut stage = Stage {
                 shader: shader.clone(),
                 user_data: None,
+                nvapi_extn_param: None,
                 root_cbvs: Vec::new(),
                 promoted_cbvs: Vec::new(),
                 promoted_srvs: Vec::new(),
@@ -2274,6 +2340,34 @@ impl HostPipeline {
                     ShaderVisibility: visibility,
                 });
             }
+            if compute.is_some()
+                && crate::rt::nvapi::op98_qualified(&host.device)
+                && dxils
+                    .get(i)
+                    .and_then(|o| o.as_deref())
+                    .is_some_and(crate::rt::nvapi::dxil_uses_nvapi_extn)
+            {
+                ranges.push(Box::new(D3D12_DESCRIPTOR_RANGE1 {
+                    RangeType: D3D12_DESCRIPTOR_RANGE_TYPE_UAV,
+                    NumDescriptors: 1,
+                    BaseShaderRegister: crate::rt::nvapi::NVAPI_EXTN_REGISTER,
+                    RegisterSpace: crate::rt::nvapi::NVAPI_EXTN_SPACE,
+                    Flags: D3D12_DESCRIPTOR_RANGE_FLAG_DATA_VOLATILE,
+                    OffsetInDescriptorsFromTableStart: 0,
+                }));
+                let range: *const D3D12_DESCRIPTOR_RANGE1 = &**ranges.last()?;
+                stage.nvapi_extn_param = Some(params.len() as u32);
+                params.push(D3D12_ROOT_PARAMETER1 {
+                    ParameterType: D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE,
+                    Anonymous: D3D12_ROOT_PARAMETER1_0 {
+                        DescriptorTable: D3D12_ROOT_DESCRIPTOR_TABLE1 {
+                            NumDescriptorRanges: 1,
+                            pDescriptorRanges: range,
+                        },
+                    },
+                    ShaderVisibility: D3D12_SHADER_VISIBILITY_ALL,
+                });
+            }
             bound.push(stage);
         }
         let has_pixel = stages.iter().any(|&(_, vis, _)| vis == D3D12_SHADER_VISIBILITY_PIXEL);
@@ -2385,13 +2479,15 @@ impl HostPipeline {
             )
         };
         if compute.is_some() {
+            let uses_nvapi = bound.first().is_some_and(|s| s.nvapi_extn_param.is_some());
             let desc = D3D12_COMPUTE_PIPELINE_STATE_DESC {
                 // SAFETY: a borrowed pointer the description never releases.
                 pRootSignature: unsafe { std::mem::transmute_copy(&root) },
                 CS: code(0),
                 ..Default::default()
             };
-            let name = super::blobs::name("compute", &root_blob, &[code_bytes(&code(0))], "");
+            let salt = if uses_nvapi { "nvapi-u127-s99" } else { "" };
+            let name = super::blobs::name("compute", &root_blob, &[code_bytes(&code(0))], salt);
             // Before the host compiles it: a crash in the driver's compiler
             // leaves this line without the "made" line after it.
             tracing::trace!(?shaders, "host pipeline: creating");
@@ -2401,6 +2497,15 @@ impl HostPipeline {
                 // SAFETY: the description points at live data; the cached
                 // blob outlives the call.
                 |attempt| unsafe {
+                    let _slot = if uses_nvapi {
+                        Some(crate::rt::nvapi::enter_extn_slot_space(
+                            &host.device,
+                            crate::rt::nvapi::NVAPI_EXTN_REGISTER,
+                            crate::rt::nvapi::NVAPI_EXTN_SPACE,
+                        )?)
+                    } else {
+                        None
+                    };
                     let desc = with_cached(&desc, attempt.cached, |d, c| d.CachedPSO = c);
                     attempt.create(PipelineDesc::Compute(&host.device, &desc))
                 },
@@ -3189,6 +3294,7 @@ pub(super) mod tests {
         Stage {
             shader,
             user_data: Some((0, 8)),
+            nvapi_extn_param: None,
             root_cbvs: vec![(1, 1)],
             promoted_cbvs: vec![(2, 0, 2)],
             root_srvs: vec![
@@ -3208,6 +3314,60 @@ pub(super) mod tests {
             fallback: false,
             lean: false,
             plan,
+        }
+    }
+
+    #[test]
+    fn binding_plan_tracks_final_stages_and_promotion_limits() {
+        let mut s = binding_stage(false);
+        let plan = BindingPlan::new(std::slice::from_ref(&s));
+        let first = plan.stage(0, &s);
+        assert!(plan.epochs && plan.view_heap && plan.root_srvs);
+        assert!(first.views && !first.read_only && first.fits_cache);
+
+        s.promoted_table_uavs.clear();
+        s.promoted_uav_bundle = None;
+        s.promoted_table_srvs.clear();
+        s.promoted_bundle = None;
+        s.promoted_srvs.clear();
+        s.promoted_cbvs.clear();
+        let stages = [s, binding_stage(false)];
+        let plan = BindingPlan::new(&stages);
+        let first = plan.stage(0, &stages[0]);
+        assert!(!first.views && first.read_only && !first.fits_cache);
+        assert!(plan.view_heap && plan.epochs && plan.root_srvs);
+        assert!(!plan.stage(1, &stages[1]).read_only);
+
+        let [mut s, ..] = stages;
+        let initial = BindingPlan::new(std::slice::from_ref(&s));
+        assert!(!initial.epochs && !initial.view_heap && !initial.root_srvs);
+        for count in [1, crate::draw::PROMOTED_STAGE_MAX_ARGS, crate::draw::PROMOTED_STAGE_MAX_ARGS + 1] {
+            s.promoted_cbvs.resize(count, (0, 0, 0));
+            let plan = BindingPlan::new(std::slice::from_ref(&s));
+            assert!(plan.epochs && !plan.view_heap && !plan.root_srvs);
+            assert_eq!(plan.stage(0, &s).fits_cache, count <= crate::draw::PROMOTED_STAGE_MAX_ARGS);
+        }
+    }
+
+    #[test]
+    fn binding_plan_distinguishes_lists_and_inline_versions() {
+        let mut s = binding_stage(false);
+        s.promoted_table_uavs.clear();
+        s.promoted_uav_bundle = None;
+        s.promoted_table_srvs.clear();
+        s.promoted_bundle = None;
+        s.promoted_srvs.clear();
+        s.promoted_cbvs.clear();
+        for inline in [None, Some(false), Some(true)] {
+            let mut plan = Plan::of_with(s.translated(), false);
+            plan.lists = inline.is_none();
+            plan.inline = inline.map(|v2| Box::new(InlinePlan {
+                v2, views: Box::default(), reads: Box::default(), tables: 0,
+            }));
+            s.plan = Arc::new(plan);
+            let bindings = BindingPlan::new(std::slice::from_ref(&s));
+            assert!(bindings.view_heap && bindings.epochs);
+            assert_eq!(bindings.stage(0, &s).views, inline == Some(true));
         }
     }
 

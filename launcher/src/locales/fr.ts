@@ -2516,4 +2516,6 @@ export default {
   "{0} stopped after heap corruption was detected (0xC0000374). Include launcher.log and the matching crash record if available. The exit code alone does not identify which component corrupted memory.": "{0} : la mémoire du jeu a été endommagée (corruption du tas, 0xC0000374). Joignez launcher.log et le rapport de plantage correspondant s’il existe. Le code de sortie seul n’indique pas quel composant a endommagé la mémoire.",
   "{0} stopped on an access violation in d3d12core.dll+0x{1} (0xC0000005). Share launcher.log and crashes.log. Include the graphics driver version.": "{0} : le plantage s’est produit dans le runtime Direct3D 12 (d3d12core.dll+0x{1}, 0xC0000005). Partagez launcher.log et crashes.log. Indiquez la version du pilote graphique.",
   "{0} stopped on an access violation in d3d12core.dll+0x{1} (0xC0000005). Share launcher.log and crashes.log. Include the runner and vkd3d-proton versions.": "{0} : le plantage s’est produit dans le runtime Direct3D 12 (d3d12core.dll+0x{1}, 0xC0000005). Partagez launcher.log et crashes.log. Indiquez les versions du runner et de vkd3d-proton.",
+  "A mod crashed the game.": "Un mod a fait planter le jeu.",
+  "Turn off this mod on the Mods page, or look for an update of it.": "Désactivez ce mod sur la page Mods ou cherchez une mise à jour.",
 } satisfies Record<string, string>

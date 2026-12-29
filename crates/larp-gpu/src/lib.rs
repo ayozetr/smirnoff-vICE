@@ -84,6 +84,7 @@ mod copystat;
 /// own in.
 #[cfg(feature = "diagnostics")]
 pub use copystat::Counting;
+pub mod antilag;
 pub mod descriptor;
 pub mod device;
 mod draw;
@@ -111,6 +112,7 @@ mod gamedisplay;
 mod outputrate;
 pub mod overlay;
 mod perf_flags;
+pub mod driver_threads;
 pub mod pipeline;
 mod primitive;
 pub mod query;

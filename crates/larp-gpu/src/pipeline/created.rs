@@ -525,7 +525,7 @@ fn parse_shaders(
     let mut stored = HashMap::new();
     let mut batch = Vec::new();
     let mut bytes = 0;
-    let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(8);
+    let threads = larp_core::processors().map_or(1, |n| n.get()).min(8);
     let whole = read_records(input, SHADERS_TAG, |body| {
         // Do not pin spare capacity from incremental growth in a shared shader.
         body.shrink_to_fit();

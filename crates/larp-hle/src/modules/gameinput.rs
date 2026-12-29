@@ -49,6 +49,7 @@ mod seat;
 pub(crate) mod sticks;
 mod taps;
 mod touchpad;
+mod wheelpointer;
 pub(crate) use feedback::set_feedback_strength;
 use feedback::{Feedback, Motors};
 use remap::PadRemaps;

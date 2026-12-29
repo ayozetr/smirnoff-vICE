@@ -286,6 +286,7 @@ fn mode() -> Mode {
 pub fn start() {
     if let Some(mask) = bound_to() {
         larp_gpu::set_frame_threads(mask.count_ones() as usize);
+        larp_gpu::driver_threads::set_frame_processors(mask as u64);
         larp_gpu::on_frame_thread(frame_thread);
         if background_ecores_mask().is_some() {
             larp_gpu::on_background_thread(bind_background_ecores);
@@ -406,11 +407,15 @@ fn select_cores(cores: &[(u8, u64)], allowed: u64, preferred: u64, fast: u64, mo
     }
 }
 
+fn unbound_stream_cores(cores: &[(u8, u64)], allowed: u64) -> usize {
+    cores
+        .iter()
+        .filter(|&&(_, siblings)| siblings & allowed != 0)
+        .count()
+}
+
 fn chosen() -> Placement {
     let cores = classed_cores().unwrap_or_default();
-    if matches!(mode(), Mode::Title | Mode::Free) && !cores.is_empty() {
-        larp_gpu::list::set_stream_topology(cores.len(), 0);
-    }
     let process = host!("kernel32.dll", "GetCurrentProcess": extern "system" fn() -> *mut c_void)();
     let get = host!("kernel32.dll", "GetProcessAffinityMask": extern "system" fn(*mut c_void, *mut usize, *mut usize) -> i32);
     let (mut allowed, mut system) = (0usize, 0usize);
@@ -424,6 +429,8 @@ fn chosen() -> Placement {
     };
     let selected = select_cores(&cores, allowed as u64, better, fast, mode());
     if matches!(mode(), Mode::Title | Mode::Free) {
+        // Unbound translators can use every allowed core, including slower cores.
+        larp_gpu::list::set_stream_topology(unbound_stream_cores(&cores, allowed as u64), 0);
         return selected;
     }
     let physical = selected.physical;
@@ -911,7 +918,7 @@ pub extern "system" fn SetThreadGroupAffinity(
 pub fn effective_frame_threads() -> usize {
     bound_to()
         .map(|m| m.count_ones() as usize)
-        .unwrap_or_else(|| std::thread::available_parallelism().map_or(8, |n| n.get()))
+        .unwrap_or_else(|| larp_core::processors().map_or(8, |n| n.get()))
 }
 
 /// Caps title thread priority requests on all CPUs
@@ -1206,6 +1213,21 @@ pub(crate) fn module() -> HleModule {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::{AudioCores, CONSOLE_PROCESSORS, Mode, fastest_mask, largest_cache_mask, select_cores};
+
+    #[test]
+    fn unbound_translators_count_each_allowed_core_once() {
+        let mut cores: Vec<_> = (0..8).map(|i| (1, 3u64 << (2 * i))).collect();
+        cores.extend([(0, 1 << 16), (0, 1 << 17)]);
+        for (allowed, physical) in [
+            (0, 0),
+            (0xff00, 4),
+            (0xaaaa, 8),
+            (0x300ff, 6),
+            (0x3ffff, 10),
+        ] {
+            assert_eq!(super::unbound_stream_cores(&cores, allowed), physical);
+        }
+    }
 
     pub(crate) fn frame_counts(physical: usize, smt: bool, efficiency: usize) -> (usize, usize) {
         let width = if smt { 2 } else { 1 };

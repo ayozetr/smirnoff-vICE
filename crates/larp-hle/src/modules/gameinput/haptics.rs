@@ -45,7 +45,7 @@
 //! `LARP_HAPTICS_LOG=1` logs the group's state once and the levels and frame
 //! counts every few seconds.
 
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 #[cfg(windows)]
 use std::sync::Condvar;
 use std::sync::{LazyLock, Mutex};
@@ -113,6 +113,8 @@ static LOST: AtomicBool = AtomicBool::new(true);
 /// wanted, a DualSense's output is open, and it is not [`LOST`]. Only
 /// [`follow_pad`] sets it.
 static ACTIVE: AtomicBool = AtomicBool::new(false);
+/// A reconnect can restore `ACTIVE` while the mixer still holds the old frame.
+static PLAYBACK_GENERATION: AtomicU64 = AtomicU64::new(0);
 static LIVE_DISABLED: AtomicBool = AtomicBool::new(false);
 static STOPPING: AtomicBool = AtomicBool::new(false);
 static LOG: AtomicBool = AtomicBool::new(false);
@@ -538,6 +540,7 @@ fn follow_pad(change: impl FnOnce()) {
     change();
     let on = WANTED.load(Ordering::Acquire) && PLAYING.load(Ordering::Acquire) && !LOST.load(Ordering::Acquire);
     if ACTIVE.swap(on, Ordering::AcqRel) && !on {
+        PLAYBACK_GENERATION.fetch_add(1, Ordering::AcqRel);
         clear_pending();
     }
 }
@@ -770,13 +773,12 @@ unsafe extern "system" fn output_step(group: usize) -> usize {
     unsafe {
         cadence::observe(group);
     }
-    let feedback = super::Feedback::current();
-    if feedback.enabled() && ACTIVE.load(Ordering::Relaxed) {
+    if let Some(playback) = Playback::current() {
         let base = IMAGE.load(Ordering::Relaxed);
         // SAFETY: the title's group, on its mixer thread, after the frame's mix and effects.
         unsafe {
             if pad_haptics_group(base) == Some(group) {
-                take(group, feedback);
+                take(group, playback);
             }
         }
     }
@@ -796,11 +798,38 @@ unsafe extern "system" fn output_step(group: usize) -> usize {
     unsafe { std::mem::transmute::<usize, unsafe extern "system" fn(usize) -> usize>(original)(group) }
 }
 
+/// The playback and slider state when the mixer started taking a frame.
+#[derive(Clone, Copy)]
+struct Playback {
+    generation: u64,
+    feedback: super::Feedback,
+}
+
+impl Playback {
+    fn current() -> Option<Self> {
+        // Read this first so a disconnect after the active check cannot
+        // give an old frame the next playback's generation.
+        let generation = PLAYBACK_GENERATION.load(Ordering::Acquire);
+        let feedback = super::Feedback::current();
+        (feedback.enabled() && ACTIVE.load(Ordering::Acquire)).then_some(Self { generation, feedback })
+    }
+
+    fn enqueue(self, left: &[f32], right: &[f32]) {
+        if let Some(ring) = lock().as_mut()
+            && ACTIVE.load(Ordering::Acquire)
+            && self.generation == PLAYBACK_GENERATION.load(Ordering::Acquire)
+            && self.feedback.allows()
+        {
+            ring.push(left, right);
+        }
+    }
+}
+
 /// Copies the group's frame into the ring.
 ///
 /// # Safety
 /// `group` is the title's `PadHaptics` group, during its output step.
-unsafe fn take(group: usize, feedback: super::Feedback) {
+unsafe fn take(group: usize, playback: Playback) {
     // SAFETY: fields of the title's group; its buffers hold FRAME floats each.
     unsafe {
         let channels = std::ptr::read_volatile((group + GROUP_CHANNELS) as *const u32) as usize;
@@ -827,11 +856,7 @@ unsafe fn take(group: usize, feedback: super::Feedback) {
         }
         let left = std::slice::from_raw_parts(left, FRAME);
         let right = std::slice::from_raw_parts(right, FRAME);
-        if let Some(ring) = lock().as_mut()
-            && feedback.allows()
-        {
-            ring.push(left, right);
-        }
+        playback.enqueue(left, right);
     }
 }
 
@@ -1741,14 +1766,24 @@ mod tests {
         assert!(!hooked());
         set_playing(true);
         assert!(hooked());
+        // The mixer has queued one frame and is about to enqueue another.
+        let before = Playback::current().unwrap();
+        before.enqueue(&[1.0], &[1.0]);
+        assert_eq!(lock().as_ref().unwrap().len, 1);
         // It goes, and Windows keeps its output for a while.
-        lock().as_mut().unwrap().push(&[1.0], &[1.0]);
         dualsense_open(false);
         assert!(!hooked() && !playing());
+        assert!(PLAYING.load(Ordering::Acquire));
         assert_eq!(lock().as_ref().unwrap().len, 0);
-        // It is there again, on the same output or another.
+        before.enqueue(&[1.0], &[1.0]);
+        assert_eq!(lock().as_ref().unwrap().len, 0);
+        // A quick reconnect must still reject the delayed frame.
         dualsense_open(true);
         assert!(hooked());
+        before.enqueue(&[1.0], &[1.0]);
+        assert_eq!(lock().as_ref().unwrap().len, 0);
+        Playback::current().unwrap().enqueue(&[0.5], &[-0.5]);
+        assert_eq!(lock().as_ref().unwrap().len, 1);
         // It goes for good, and its output ends and can be opened again all
         // the same, any number of times: only a pad arms the hook.
         dualsense_open(false);

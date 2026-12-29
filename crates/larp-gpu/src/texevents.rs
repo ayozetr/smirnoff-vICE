@@ -1132,8 +1132,9 @@ impl Drop for Hosted {
         by[0].fetch_sub(1, Relaxed);
         by[1].fetch_sub(bytes, Relaxed);
         RETIRED[self.kind].fetch_add(1, Relaxed);
-        // A running submission may still read it.
-        crate::host::retire(texture);
+        // A running submission (and, where freed memory is held, any list
+        // recorded before this release) may still read it.
+        crate::host::retire_held(texture, crate::host::retire);
     }
 }
 
@@ -1527,6 +1528,14 @@ impl Registry {
     fn unplace(&mut self, address: u64) {
         self.remove_entry(address);
         crate::descriptor::stage::left(address, address + 1);
+    }
+
+    fn wait_for_send(&mut self, handle: u64, entry: Entry, loaded: bool) {
+        // Loaded handles wait for the current texture to reach the card
+        // before another move. Ordinary mip changes can arrive in bursts.
+        self.waiting.entry(handle).or_insert_with(|| {
+            if loaded { Vec::with_capacity(1) } else { Vec::new() }
+        }).push(entry);
     }
 
     /// The entry at `address` leaves the registry, and those waiting
@@ -2068,7 +2077,7 @@ fn init_reader_flags() -> bool {
 fn texture_shards() -> &'static [Arc<Shard>] {
     static POOL: OnceLock<Vec<Arc<Shard>>> = OnceLock::new();
     POOL.get_or_init(|| {
-        let logical = std::thread::available_parallelism().map_or(1, |n| n.get());
+        let logical = larp_core::processors().map_or(1, |n| n.get());
         let count = texture_threads(logical, std::env::var("LARP_TEXEVENT_THREADS").ok().as_deref());
         let defer_blocked = init_reader_flags();
         let mut shards = Vec::with_capacity(count);
@@ -4217,7 +4226,9 @@ pub(crate) fn handle_released(handle: u64) {
 /// texture at a handle with no entry yet (its first: no older texture to
 /// show; the records written before it are its creation view, null).
 /// Either way a staged view of the handle is made again at its next use.
-pub(crate) fn handle_shows(handle: u64, key: [u32; 14], first: u32, shape: Arc<Shape>, hosted: Arc<Hosted>) {
+pub(crate) fn handle_shows(
+    handle: u64, key: [u32; 14], first: u32, shape: Arc<Shape>, hosted: Arc<Hosted>, loaded: bool,
+) {
     let serial = SERIAL.fetch_add(1, Relaxed);
     let frame = crate::frame::current();
     let replaced = with_registry(|r| {
@@ -4236,7 +4247,7 @@ pub(crate) fn handle_shows(handle: u64, key: [u32; 14], first: u32, shape: Arc<S
             chain: Default::default(),
         };
         if waits {
-            r.waiting.entry(handle).or_default().push(entry);
+            r.wait_for_send(handle, entry, loaded);
             add(HANDLE_WAITED, 1);
             return false;
         }
@@ -7792,7 +7803,9 @@ mod registry_tests {
         };
         let (old, passed, shown, later) = (make(), make(), make(), make());
         registry.entries.insert(handle, entry(&old, 1));
-        registry.waiting.insert(handle, vec![entry(&passed, 2), entry(&shown, 3), entry(&later, 4)]);
+        registry.wait_for_send(handle, entry(&passed, 2), false);
+        registry.wait_for_send(handle, entry(&shown, 3), false);
+        registry.wait_for_send(handle, entry(&later, 4), false);
         assert!(!handle_sent_in(&mut registry, handle, &make()));
         assert_eq!(registry.entries[&handle].serial, 1);
         assert_eq!(registry.waiting[&handle].len(), 3);
@@ -7809,6 +7822,14 @@ mod registry_tests {
         assert!(!later.left.load(Relaxed));
         registry.remove_entry(handle);
         assert!(later.left.load(Relaxed));
+
+        // A loaded handle holds just the pending move until it is sent or cancelled.
+        registry.entries.insert(handle, entry(&old, 5));
+        registry.wait_for_send(handle, entry(&later, 6), true);
+        assert_eq!(registry.waiting[&handle].capacity(), 1);
+        registry.remove_entry(handle);
+        assert!(old.left.load(Relaxed) && later.left.load(Relaxed));
+        assert!(registry.waiting.is_empty());
     }
 
     #[test]
@@ -7854,7 +7875,7 @@ mod registry_tests {
         // Seed handle_shows' waiting state without touching the shared registry or watchers.
         let pending = entry(1, 2);
         let fine = pending.hosted.clone();
-        registry.waiting.insert(handle, vec![pending]);
+        registry.wait_for_send(handle, pending, false);
         visible(&registry, &coarse, 3, 4);
 
         let unrelated = Arc::new(Hosted::described(Default::default(), fine.title, MIP_HANDLE));

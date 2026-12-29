@@ -214,6 +214,7 @@ const RUNTIME_ONLY: &[&str] = &[
     "VODKA_BATCH_DETILE",
     "LARP_SYNC_LOG",
     "LARP_NV_COMPILER_PRIO",
+    "LARP_DRIVER_CORES",
     "LARP_THROTTLE_NV_COMPILER",
     "LARP_LAZY_PIPELINES",
     "LARP_LAZY_DRAWN_REPLAY",
@@ -223,6 +224,9 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_HITCH_MS",
     // Which views of a table a draw makes with an end (`host` `hit_record_ends`): no shader or PSO.
     "LARP_HIT_RECORD_ENDS",
+    // When freed textures, copies, RT structures and piece ranges are
+    // released, nothing of a pipeline.
+    "LARP_HOLD_FREED",
     "LARP_SNAPSHOT_WIPE",
     "LARP_SNAPSHOT_SCATTER",
     "LARP_RR_PREWARM_SR",
@@ -310,6 +314,8 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_RAIN_FIX",
     // A CPU patch of the title's letterbox height: no shader or pipeline changes.
     "LARP_NO_LETTERBOX",
+    // Where the host keeps its buffers: no shader or pipeline changes.
+    "LARP_RESIZABLE_BAR",
     "LARP_VSYNC",
     "LARP_SL_PRELOAD",
     "LARP_SWAPCHAIN_BUFFERS",
@@ -325,6 +331,7 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_HDR_REFRESH",
     "LARP_COLOR_FILTER",
     "LARP_OVERLAY_THEME",
+    "LARP_OVERLAY_HUD_SAFE_TOP",
     "LARP_SHARPENING",
     "LARP_SHARPENER",
     "LARP_SHARPEN_RCAS_TILE",
@@ -352,6 +359,15 @@ const RUNTIME_ONLY: &[&str] = &[
     // Audio decoding and pad effects (`larp-hle`): read by the sound and pad
     // threads only.
     "LARP_AUDIO_ASYNC",
+    "LARP_STEREO_AUDIO",
+    "LARP_BG_MUTE_STEREO",
+    "LARP_SPATIAL_FRAMES",
+    "LARP_SPATIAL_LATENCY_MS",
+    "LARP_SPATIAL_BASS_DB",
+    "LARP_SPATIAL_BASS_HZ",
+    "LARP_SPATIAL_LFE_DB",
+    "LARP_SPATIAL_GAIN_DB",
+    "LARP_SPATIAL_LOG",
     "LARP_AUDIO_PRIORITY",
     "LARP_XMA_HOLD_MS",
     "LARP_XMA_REFILL",
@@ -1524,7 +1540,7 @@ mod tests {
         };
         for key in [
             "LARP_LOADED_DETILE", "LARP_SDL", "LARP_HDR_PAPER_WHITE", "LARP_HDR_MAX_NITS", "LARP_HDR_REFRESH",
-            "LARP_NO_TEARING", "LARP_NO_LETTERBOX", "LARP_PERF_OVERLAY", "LARP_PANEL_SCALE", "LARP_PANEL_KEY", "LARP_COLOR_FILTER", "LARP_OVERLAY_THEME", "LARP_DLSS_PRESET", "LARP_RR_PRESET",
+            "LARP_NO_TEARING", "LARP_RESIZABLE_BAR", "LARP_NO_LETTERBOX", "LARP_PERF_OVERLAY", "LARP_PANEL_SCALE", "LARP_PANEL_KEY", "LARP_COLOR_FILTER", "LARP_OVERLAY_THEME", "LARP_OVERLAY_HUD_SAFE_TOP", "LARP_DLSS_PRESET", "LARP_RR_PRESET",
             "LARP_FG_SPIN_US", "LARP_FG_CAR_FIX", "LARP_FG_EDGE_FIX", "LARP_XESS_FG", "Larp_Input_Script", "LARP_PROMPTS", "LARP_MNK_BINDINGS", "LARP_DS_TRIGGERS",
             "LARP_DS_TRIGGER_STRENGTH", "LARP_DS_TRIGGER_RUMBLE", "LARP_DS_HAPTICS", "LARP_DS_LIGHTBAR",
             "LARP_DS_TOUCHPAD", "LARP_DS_SDL", "LARP_OWNED", "LARP_DSTORAGE_CACHE_GB", "LARP_DSTORAGE_PRIORITY",
@@ -1580,6 +1596,8 @@ mod tests {
             "LARP_STAGED_MEMO", "LARP_TRANSIENT_TABLE_CACHE", "LARP_BUNDLE_RECORD_CACHE", "LARP_DSP_SIMD", "LARP_COALESCE_MIXED_BARRIERS",
             "LARP_KIND_LOOKUP_GUARD",
             "LARP_TEXEVENT_THREADS", "LARP_XMA_SIMD",
+            "LARP_STEREO_AUDIO", "LARP_BG_MUTE_STEREO", "LARP_SPATIAL_FRAMES", "LARP_SPATIAL_LATENCY_MS", "LARP_SPATIAL_BASS_DB",
+            "LARP_SPATIAL_BASS_HZ", "LARP_SPATIAL_LFE_DB", "LARP_SPATIAL_GAIN_DB", "LARP_SPATIAL_LOG",
             "LARP_AUDIO_ASYNC", "LARP_AUDIO_PRIORITY", "LARP_XMA_HOLD_MS", "LARP_XMA_REFILL", "LARP_OPUS",
             "LARP_HAPTICS_GAIN_DB", "LARP_HAPTICS_LOG", "LARP_PAD_EFFECTS_LOG", "LARP_SDL_PATH",
             "LARP_SUBRENDER_LPT", "LARP_SUBRENDER_FAST_POP", "LARP_SUBRENDER_A2_FIRST",
@@ -1621,7 +1639,7 @@ mod tests {
             "LARP_CACHE_GC", "LARP_CACHE_GC_GRACE_DAYS",
             "LARP_D3D12_DRED",
             "LARP_MESH_DRAIN",
-            "LARP_THROTTLE_NV_COMPILER",
+            "LARP_DRIVER_CORES", "LARP_THROTTLE_NV_COMPILER",
             "LARP_TEXEVENTS_DEFER_BLOCKED",
             "LARP_TEXEVENTS_WAIT_LOG",
             "LARP_DSTORAGE_WORKERS", "LARP_INFLATE",
@@ -1864,7 +1882,7 @@ mod tests {
 
     #[test]
     fn view_age_and_rtas_copy_barrier_preserve_the_warm_manifest() {
-        for name in ["LARP_VIEW_AGE", "LARP_RTAS_COPY_BARRIER"] {
+        for name in ["LARP_VIEW_AGE", "LARP_RTAS_COPY_BARRIER", "LARP_HOLD_FREED"] {
             assert!(RUNTIME_ONLY.contains(&name));
             assert!(!affects_blobs(OsStr::new(name)));
         }

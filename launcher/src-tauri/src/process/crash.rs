@@ -80,6 +80,8 @@ struct Evidence<'a> {
     card_waited: bool,
     offset: Option<u64>,
     native_mod: bool,
+    /// The fault is in a loaded mod's own code.
+    in_mod: bool,
 }
 
 struct Rule(
@@ -144,6 +146,9 @@ fn long_card_timeout(e: &Evidence<'_>) -> bool {
 // A mod that hooks a function is on the stack of every caller, so it can be
 // innocent. The card shows an unknown cause as a possible one.
 const MOD_CAUSE: &str = "A native mod was running in the part of the game that crashed.";
+/// The card names the file beside the code.
+const IN_MOD_CAUSE: &str = "A mod crashed the game.";
+const IN_MOD_STEPS: &[&str] = &["Turn off this mod on the Mods page, or look for an update of it."];
 const MOD_STEPS: &[&str] = &[
     "Turn off Native mods on the Mods page and play the same part again.",
     "If the crash is gone, turn the mods back on one at a time.",
@@ -174,6 +179,7 @@ const RULES: &[Rule] = &[
     Rule("watchdog", |e| e.watchdog, Likely, "The game may have timed out waiting for a frame or shader compilation.", &["Try Play again to reuse completed shaders.", "Close memory-intensive apps."]),
     Rule("rtss-dlss-fg", |e| e.rtss_dlss_fg, Likely, RTSS_CAUSE, RTSS_STEPS),
     Rule("nvidia-driver", |e| e.module == Some("nvwgf2umx.dll") && e.offset.is_some_and(|at| NVIDIA_SITES.contains(&at)), Likely, "The game crashed inside the NVIDIA driver. This address matches a fault in the background shader compiler in driver 621.47.", &["Try another NVIDIA driver version.", "Turning off frame generation may make this crash less likely."]),
+    Rule("mod", |e| e.in_mod, Likely, IN_MOD_CAUSE, IN_MOD_STEPS),
     Rule("native-mod", |e| e.native_mod && !matches!(e.script_fault, Some(0x3de5cea | 0x3de5030)), Unknown, MOD_CAUSE, MOD_STEPS),
     Rule("amd-compiler", |e| e.code == ACCESS && e.module == Some("amdxc64.dll"), Likely, "The crash occurred in the AMD shader compiler.", &[UPDATE, PROFILE]),
     Rule("frame-gen", |e| e.code == ACCESS && matches!(e.module, Some("nvwgf2umx.dll" | "sl.interposer.dll" | "mfgunlocker.dll" | "amd_fidelityfx_framegeneration_dx12.dll")), Likely, "The crash occurred in a graphics driver or frame generation component.", &[FRAME_GEN, SYSTEM]),
@@ -232,6 +238,7 @@ pub(super) fn classify(
         native_mod: fault == ACCESS
             && matches!(super::last_unhandled(&lower), Some((ACCESS, _)))
             && stack.native_mod(&diagnostics.mods),
+        in_mod: module.is_some_and(|name| diagnostics.mods.iter().any(|m| m.eq_ignore_ascii_case(name))),
         module,
         offset: site.map(|(_, offset)| offset),
         header: lower_header.strip_prefix("larp: ").unwrap_or(&lower_header),

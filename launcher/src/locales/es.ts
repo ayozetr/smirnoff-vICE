@@ -2292,4 +2292,6 @@ export default {
   "{0} stopped after heap corruption was detected (0xC0000374). Include launcher.log and the matching crash record if available. The exit code alone does not identify which component corrupted memory.": "{0}: la memoria del juego se dañó (corrupción del montón, 0xC0000374). Incluye launcher.log y el registro del fallo correspondiente, si existe. El código de salida por sí solo no indica qué componente dañó la memoria.",
   "{0} stopped on an access violation in d3d12core.dll+0x{1} (0xC0000005). Share launcher.log and crashes.log. Include the graphics driver version.": "{0}: el fallo se produjo en el entorno de ejecución de Direct3D 12 (d3d12core.dll+0x{1}, 0xC0000005). Comparte launcher.log y crashes.log. Indica la versión del controlador gráfico.",
   "{0} stopped on an access violation in d3d12core.dll+0x{1} (0xC0000005). Share launcher.log and crashes.log. Include the runner and vkd3d-proton versions.": "{0}: el fallo se produjo en el entorno de ejecución de Direct3D 12 (d3d12core.dll+0x{1}, 0xC0000005). Comparte launcher.log y crashes.log. Indica las versiones del runner y de vkd3d-proton.",
+  "A mod crashed the game.": "Un mod cerró el juego.",
+  "Turn off this mod on the Mods page, or look for an update of it.": "Desactiva este mod en la página Mods o busca una actualización.",
 } satisfies Record<string, string>

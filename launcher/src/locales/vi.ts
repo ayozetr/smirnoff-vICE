@@ -2462,4 +2462,6 @@ export default {
   "{0} stopped on an access violation in d3d12core.dll+0x{1} (0xC0000005). Share launcher.log and crashes.log. Include the graphics driver version.": "{0}: Sự cố xảy ra trong runtime Direct3D 12 (d3d12core.dll+0x{1}, 0xC0000005). Hãy chia sẻ launcher.log và crashes.log. Hãy ghi kèm phiên bản driver đồ họa.",
   "{0} stopped on an access violation in d3d12core.dll+0x{1} (0xC0000005). Share launcher.log and crashes.log. Include the runner and vkd3d-proton versions.": "{0}: Sự cố xảy ra trong runtime Direct3D 12 (d3d12core.dll+0x{1}, 0xC0000005). Hãy chia sẻ launcher.log và crashes.log. Hãy ghi kèm phiên bản của runner và vkd3d-proton.",
   "Scales object and grass detail distances and raises small-object culling below 100% to cut CPU draw calls live.": "Điều chỉnh trực tiếp khoảng cách chi tiết của vật thể và cỏ, đồng thời tăng loại bỏ vật thể nhỏ khi dưới 100% để giảm draw call trên CPU.",
+  "A mod crashed the game.": "Một mod đã làm game gặp sự cố.",
+  "Turn off this mod on the Mods page, or look for an update of it.": "Tắt mod này trên trang Mod hoặc tìm bản cập nhật của nó.",
 } satisfies Record<string, string>

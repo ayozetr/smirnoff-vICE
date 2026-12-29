@@ -42,26 +42,49 @@ pub(super) fn settings((width, height): (u32, u32), percent: u32) -> Option<Fit>
     Some(Fit { x, y, scale, most: SIZE.width })
 }
 
-pub(super) fn corner((width, height): (u32, u32), size: Size, percent: u32, position: PanelPosition) -> Option<Fit> {
+#[cfg(test)]
+pub(super) fn corner(output: (u32, u32), size: Size, percent: u32, position: PanelPosition) -> Option<Fit> {
+    perf(output, size, percent, position, false)
+}
+
+pub(super) fn perf(
+    (width, height): (u32, u32), size: Size, percent: u32, position: PanelPosition, hud_safe_top: bool,
+) -> Option<Fit> {
     if width == 0 || height == 0 || size.width <= 0.0 || size.height <= 0.0 {
         return None;
     }
     let unit = height as f32 / 720.0;
     let inset = (11.0 * unit).round() as u32;
+    // Reserve the top 8% of the output before fitting F9. Keep text sizing
+    // tied to the full output, including on ultrawide displays.
+    let top = matches!(position, PanelPosition::TopLeft | PanelPosition::TopRight);
+    let reserved = if hud_safe_top && top { (u64::from(height) * 8).div_ceil(100) as u32 } else { 0 };
+    let available = height.checked_sub(reserved)?;
+    let inner = available.checked_sub(2 * inset)?;
     let requested = (HUD_SCALE * unit * percent as f32 / 100.0).max(MIN_TEXT_SCALE);
-    let scale = requested
-        .min(width.checked_sub(2 * inset)? as f32 / size.width)
-        .min(height.checked_sub(2 * inset)? as f32 / size.height);
+    let horizontal = requested.min(width.checked_sub(2 * inset)? as f32 / size.width);
+    let scale = horizontal.min(inner as f32 / size.height);
+    // A tiny viewport may have room for the minimum raster only without
+    // the vertical margins. Pin it to a lower corner below the HUD.
+    if reserved != 0 && scale < 0.5 && horizontal >= 0.5 {
+        let w = (size.width * 0.5).round() as u32;
+        let h = (size.height * 0.5).round() as u32;
+        let x = if position == PanelPosition::TopLeft { inset } else { width.checked_sub(inset)?.checked_sub(w)? };
+        let y = height.checked_sub(h)?;
+        return (y >= reserved).then_some(Fit { x, y, scale: 0.5, most: size.width });
+    }
     if scale < 0.5 {
         return None;
     }
+    let w = (size.width * scale).round() as u32;
+    let h = (size.height * scale).round() as u32;
     let x = match position {
         PanelPosition::TopLeft | PanelPosition::BottomLeft => inset,
-        _ => width - inset - (size.width * scale).round() as u32,
+        PanelPosition::TopRight | PanelPosition::BottomRight => width.checked_sub(inset)?.checked_sub(w)?,
     };
     let y = match position {
-        PanelPosition::TopLeft | PanelPosition::TopRight => inset,
-        _ => height - inset - (size.height * scale).round() as u32,
+        PanelPosition::TopLeft | PanelPosition::TopRight => reserved + inset,
+        PanelPosition::BottomLeft | PanelPosition::BottomRight => height.checked_sub(inset)?.checked_sub(h)?,
     };
     Some(Fit { x, y, scale, most: size.width })
 }
@@ -180,7 +203,7 @@ mod tests {
             }
         }
         assert!(corner((1920, 1080), Size::default(), 100, PanelPosition::TopLeft).is_none());
-        let full = Room { corner_left: None, corner_right: u32::MAX, corner_bottom: u32::MAX, top_bottom: 0 };
+        let full = Room { corner_right: u32::MAX, corner_bottom: u32::MAX, ..Room::default() };
         assert!(notice((1920, 1080), full, &view).is_none());
     }
 
@@ -230,6 +253,68 @@ mod tests {
     }
 
     #[test]
+    fn hud_band_precedes_fitting_for_top_anchors_only() {
+        use PanelPosition::*;
+        for (output, band, inset) in [
+            ((1280, 720), 58, 11), ((1920, 1080), 87, 17), ((2560, 1440), 116, 22),
+            ((3840, 2160), 173, 33), ((1920, 1200), 96, 18), ((3440, 1440), 116, 22),
+            ((5120, 1440), 116, 22),
+        ] {
+            let (width, height) = output;
+            for size in [Size::new(280.0, 119.0), Size::new(316.0, 660.0)] {
+                for percent in [75, 100, 200] {
+                    for position in [TopLeft, TopRight, BottomLeft, BottomRight] {
+                        let plain = perf(output, size, percent, position, false).unwrap();
+                        let safe = perf(output, size, percent, position, true).unwrap();
+                        if matches!(position, BottomLeft | BottomRight) {
+                            assert_eq!(safe, plain);
+                            continue;
+                        }
+                        assert_eq!(plain.y, inset);
+                        assert_eq!(safe.y, inset + band);
+                        assert_eq!(safe.scale, plain.scale.min((height - 2 * inset - band) as f32 / size.height));
+                        let w = (size.width * safe.scale).round() as u32;
+                        let h = (size.height * safe.scale).round() as u32;
+                        assert!(safe.y + h <= height - inset);
+                        assert_eq!(safe.x, match position {
+                            TopLeft => inset,
+                            TopRight => width - inset - w,
+                            _ => unreachable!(),
+                        });
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn tiny_hud_fallback_clears_the_band_and_keeps_notices_beside_it() {
+        use PanelPosition::*;
+        let output = (640, 360);
+        let size = Size::new(316.0, 660.0);
+        let progress = Notice::Progress {
+            headline: "Preparing shaders".into(), detail: None, done: None, warning: None,
+        };
+        for position in [TopLeft, TopRight] {
+            let fit = perf(output, size, 100, position, true).unwrap();
+            assert_eq!(fit.scale, 0.5);
+            let w = (size.width * fit.scale).round() as u32;
+            let h = (size.height * fit.scale).round() as u32;
+            assert_eq!(fit.x, if position == TopLeft { 6 } else { output.0 - 6 - w });
+            assert_eq!(fit.y + h, output.1);
+            assert!(fit.y >= 29);
+            let mut room = Room::default();
+            room.reserve(position, fit, w, h);
+            let n = notice(output, room, &progress).unwrap();
+            let nw = (progress.size(n.most).width * n.scale).round() as u32;
+            assert!(n.x + nw <= fit.x || fit.x + w <= n.x);
+            for tiny in [(0, 0), (1, 1), (640, 358), (1, 16384), (16384, 1), (160, 360)] {
+                assert!(perf(tiny, size, 100, position, true).is_none());
+            }
+        }
+    }
+
+    #[test]
     fn notices_avoid_f9_and_each_other_beside_then_under() {
         let alert = Notice::Warning {
             headline: "VRAM nearly full".into(),
@@ -244,10 +329,9 @@ mod tests {
                 let size = Size::new(316.0, 630.0);
                 let f9 = corner(output, size, percent, PanelPosition::TopLeft).unwrap();
                 let mut room = Room {
-                    corner_left: None,
                     corner_right: f9.x + (size.width * f9.scale).round() as u32,
                     corner_bottom: f9.y + (size.height * f9.scale).round() as u32,
-                    top_bottom: 0,
+                    ..Room::default()
                 };
                 for view in [&progress, &alert] {
                     let fit = notice(output, room, view).unwrap();
@@ -260,7 +344,7 @@ mod tests {
                 }
             }
         }
-        let room = Room { corner_left: None, corner_right: 1170, corner_bottom: 320, top_bottom: 130 };
+        let room = Room { corner_right: 1170, corner_bottom: 320, top_bottom: 130, ..Room::default() };
         assert!(notice((1280, 720), room, &alert).unwrap().y > room.corner_bottom);
         assert!(notice((1280, 720), Room { corner_bottom: 710, ..room }, &alert).is_none());
     }

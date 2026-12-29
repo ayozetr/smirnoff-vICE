@@ -266,7 +266,9 @@ impl Tracker {
             } else if by_user || returned {
                 self.away = None;
             }
-            self.held = !by_user && !remembered && (self.held || evicted);
+            // Windows may temporarily put the window on the remembered display.
+            // Keep the hold through that refit and the chosen display's return.
+            self.held = !by_user && (self.held || evicted) && (!remembered || self.away.is_some());
         } else {
             self.held = !remembered && self.state.is_some();
         }
@@ -807,6 +809,25 @@ mod tests {
         t.see(&sight(left, left.work, Shape::Covering, Cause::Moved), &all);
         t.see(&sight(main, main.work, Shape::Covering, Cause::Moved), &all);
         assert_eq!(t.state, Some(state(MAIN, None)));
+    }
+
+    #[test]
+    fn a_chosen_display_can_sleep_while_the_saved_one_is_the_fallback() {
+        let all = three();
+        let [main, _, right] = &all[..] else { unreachable!() };
+        let saved = state(MAIN, Some([30, 40, 800, 600]));
+        let mut t = Tracker::new(Some(saved.clone()), true);
+        t.see(&sight(right, right.work, Shape::Covering, Cause::Placed), &all);
+        for cause in [Cause::Moved, Cause::Placed] {
+            t.see(&sight(main, main.work, Shape::Covering, cause), &all[..2]);
+        }
+        t.see(&sight(right, right.work, Shape::Covering, Cause::Moved), &all);
+        assert_eq!(t.state, Some(saved));
+
+        // A later move by the player still changes the remembered display.
+        let left = &all[1];
+        t.see(&sight(left, left.work, Shape::Covering, Cause::Moved), &all);
+        assert_eq!(t.state, Some(state(LEFT, Some([30, 40, 800, 600]))));
     }
 
     #[test]

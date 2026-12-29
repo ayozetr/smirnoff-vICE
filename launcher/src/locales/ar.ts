@@ -2292,4 +2292,6 @@ export default {
   "{0} stopped after heap corruption was detected (0xC0000374). Include launcher.log and the matching crash record if available. The exit code alone does not identify which component corrupted memory.": "{0}: تعرضت ذاكرة اللعبة للتلف (تلف الكومة، 0xC0000374). أرفق launcher.log وسجل العطل المطابق إن وُجد. رمز الخروج وحده لا يوضح المكوّن الذي أتلف الذاكرة.",
   "{0} stopped on an access violation in d3d12core.dll+0x{1} (0xC0000005). Share launcher.log and crashes.log. Include the graphics driver version.": "{0}: حدث العطل في بيئة تشغيل Direct3D 12 ‏(d3d12core.dll+0x{1}، 0xC0000005). شارك launcher.log وcrashes.log. أرفق إصدار برنامج تشغيل الرسومات.",
   "{0} stopped on an access violation in d3d12core.dll+0x{1} (0xC0000005). Share launcher.log and crashes.log. Include the runner and vkd3d-proton versions.": "{0}: حدث العطل في بيئة تشغيل Direct3D 12 ‏(d3d12core.dll+0x{1}، 0xC0000005). شارك launcher.log وcrashes.log. أرفق إصداري المشغّل وvkd3d-proton.",
+  "A mod crashed the game.": "تسبب تعديل في تعطل اللعبة.",
+  "Turn off this mod on the Mods page, or look for an update of it.": "أوقف هذا التعديل من صفحة «التعديلات» أو ابحث عن تحديث له.",
 } satisfies Record<string, string>

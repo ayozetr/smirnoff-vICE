@@ -171,15 +171,24 @@ impl Job {
         }
     }
 
+    fn fit(&self) -> Option<fit::Fit> {
+        let size = self.output.size;
+        match &*self.scene {
+            Scene::Settings(_) => fit::settings(size, self.output.percent),
+            Scene::Perf(view) => {
+                static HUD_SAFE_TOP: OnceLock<bool> = OnceLock::new();
+                let safe_top = *HUD_SAFE_TOP.get_or_init(|| {
+                    std::env::var("LARP_OVERLAY_HUD_SAFE_TOP").as_deref() == Ok("1")
+                });
+                fit::perf(size, view.size(), self.output.percent, self.output.position, safe_top)
+            }
+            Scene::Notice(view) => fit::notice(size, self.room, view),
+        }
+    }
+
     /// A failure to fit or a caught panic is cached. Transient failures retry next present.
     fn draw(&self, host: &Host) -> Result<Option<Arc<Prepared>>, ()> {
-        let size = self.output.size;
-        let fit = match &*self.scene {
-            Scene::Settings(_) => fit::settings(size, self.output.percent),
-            Scene::Perf(view) => fit::corner(size, view.size(), self.output.percent, self.output.position),
-            Scene::Notice(view) => fit::notice(size, self.room, view),
-        };
-        let Some(fit) = fit else { return Ok(None) };
+        let Some(fit) = self.fit() else { return Ok(None) };
         static THEME: OnceLock<Theme> = OnceLock::new();
         let theme = THEME.get_or_init(|| Theme::parse(&std::env::var("LARP_OVERLAY_THEME").unwrap_or_default()));
         let theme = &theme.for_opacity(self.output.opacity);
@@ -332,6 +341,20 @@ pub(crate) fn shown() -> bool {
 mod tests {
     use super::*;
     use crate::overlay::PanelPosition;
+
+    #[test]
+    fn perf_job_respects_the_process_hud_setting() {
+        let mut job = Job {
+            scene: Arc::new(Scene::Perf(PerfView::default())),
+            output: Output { size: (1280, 720), percent: 100, opacity: 80, position: PanelPosition::TopLeft },
+            room: Room::default(),
+            pool: Arc::default(),
+        };
+        let enabled = std::env::var("LARP_OVERLAY_HUD_SAFE_TOP").as_deref() == Ok("1");
+        assert_eq!(job.fit().unwrap().y, if enabled { 69 } else { 11 });
+        job.output.position = PanelPosition::BottomLeft;
+        assert_eq!(job.fit(), fit::corner(job.output.size, PerfView::default().size(), 100, job.output.position));
+    }
 
     #[test]
     fn points_follow_the_last_recorded_picture_and_notice_replaced_controls() {
