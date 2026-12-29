@@ -80,6 +80,30 @@ async function setMod(change: ModChange, enabled: boolean): Promise<void> {
   }
 }
 
+// Off by default. Turning the switch on asks first, then downloads the pinned
+// release; nothing is fetched before that.
+async function installVise(enabled: boolean): Promise<void> {
+  const offer = state.mods?.viseDownload
+  if (!enabled || !offer || modsLocked()) { views.renderPane(); return }
+  const confirmed = await confirmAction(t('Install VISE'),
+    `<p>${tx('VISE {0} by letilav0 (MIT) loads VISE plugins, packages and Luau scripts. It includes ViceHook by Ethan Aldrich.', offer.version)}</p>
+    <p>${tx('The launcher downloads it from github.com/letilav0/VISE, checks its SHA-256 and puts it beside svice.exe. You can turn it off here at any time, or remove it.')}</p>`,
+    t('Install'))
+  if (!confirmed || !state.mods?.viseDownload) { views.renderPane(); return }
+  await changeMods(() => invoke('install_vise', { config: state.config }), t('Downloading VISE…'))
+}
+
+async function removeVise(): Promise<void> {
+  if (modsLocked() || !state.mods?.vise?.managed) return
+  if (!await confirmAction(t('Remove VISE'),
+    `<p>${tx('Remove the VISE files the launcher installed? Files you changed and your own scripts stay.')}</p>`,
+    t('Remove VISE'))) return
+  await changeMods(async () => {
+    const kept = await invoke<number>('remove_vise', { config: state.config })
+    setNotice(kept ? t('VISE removed. Files you changed stay: {0}.', kept) : t('VISE removed.'))
+  }, t('Removing…'))
+}
+
 type ProfileAction = { kind: 'create' | 'rename' | 'select'; name: string } | { kind: 'delete' | 'restore' }
 
 async function editModProfile(action: ProfileAction): Promise<void> {
@@ -266,6 +290,9 @@ async function runModAction(name: string, triggerBtn?: HTMLButtonElement): Promi
     case 'mods-browse':
       await changeMods(() => chooseModFolder(name === 'mods-clear'))
       break
+    case 'mods-vise-remove':
+      await removeVise()
+      break
     case 'mods-restore':
     case 'mods-new':
     case 'mods-select':
@@ -276,4 +303,4 @@ async function runModAction(name: string, triggerBtn?: HTMLButtonElement): Promi
   }
 }
 
-export { changeMods, modsPage, refreshMods, runModAction, setMod }
+export { changeMods, installVise, modsPage, refreshMods, runModAction, setMod }

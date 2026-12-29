@@ -28,6 +28,7 @@ The fixes Vodka Continued gathered from 1.1.2 to 1.1.4 for the renderer this pro
 - `LARP_WEATHER=varied` shows every weather in turn, without the weather fix (from Darner).
 - Films begin black instead of green (`LARP_FILM_BLACK=0` turns this off).
 - DLSS: the plain upscale used when Ray Reconstruction misses a frame no longer turns an infinite value into a bright spot.
+- Launcher, Mods: VISE 1.2.1 (by letilav0) can be installed with one switch, as in Tequila v0.8.2. It is off by default. Turning it on downloads VISE's own release, checks its SHA-256 and puts it beside `svice.exe`; turning it off parks it again, and Remove VISE takes back the files the launcher put there. On Linux, Proton is told to load VISE's `xinput1_4.dll` while it is on.
 
 ## 1.3.0 - VODKA v0.9.2 base
 

@@ -316,3 +316,31 @@ test('interrupted switches offer recovery instead of overwriting either profile'
   const deleted = renderMods({ ...fixture(), profiles: { active: 'Default', saved: [] } }, '', false, false)
   assert.doesNotMatch(deleted, /Patrol|data-action="mods-delete"/)
 })
+
+test('VISE is offered off, downloads only once turned on, and only the launcher’s own install offers Remove', async () => {
+  globalThis.document = { documentElement: {} }
+  const offer = { version: '1.2.1', size: 19389362 }
+  const missing = { ...fixture(), vise: null, viseDownload: offer }
+  for (const [language] of LAUNCHER_LANGUAGES) {
+    if (language === 'auto') continue
+    await setLanguage(language)
+    const html = renderMods(missing, '', false, false)
+    const key = encodeURIComponent(JSON.stringify({ kind: 'vise-install' }))
+    const toggle = inputs(html).find(input => input.includes(key))
+    assert.ok(toggle, language)
+    assert.doesNotMatch(toggle, / checked/)
+    assert.ok(html.includes(t('Not installed. Turning it on downloads VISE {0} ({1} MB) from its GitHub release.', '1.2.1', '18.5')), language)
+    if (language !== 'en') {
+      for (const text of ['Install VISE', 'Remove VISE', 'Downloading VISE…', 'Installed by the launcher.']) assert.notEqual(t(text), text, language)
+    }
+  }
+  await setLanguage('en')
+  assert.doesNotMatch(renderMods({ ...missing, viseDownload: null }, '', false, false), /vise-install/)
+  // An installed VISE has its own switch and no download row.
+  const manual = fixture()
+  manual.viseDownload = offer
+  assert.doesNotMatch(renderMods(manual, '', false, false), /vise-install|mods-vise-remove/)
+  manual.vise.managed = true
+  assert.match(renderMods(manual, '', false, false), /data-action="mods-vise-remove" id="mods-vise-remove" >/)
+  assert.match(renderMods(manual, '', false, true), /data-action="mods-vise-remove" id="mods-vise-remove" disabled/)
+})

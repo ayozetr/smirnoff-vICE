@@ -224,6 +224,14 @@ mapfile -d '' -t args < "$RECORD"
 grep -Fxq "$LARP_LINUX_DATA" "$RECORD.env"
 grep -Fxq 'test=n;d3dcompiler_47=n' "$RECORD.env"
 grep -Fq '/existing' "$RECORD.env"
+# VISE beside the core asks Wine for its proxy, and only while it is on.
+touch "$package/xinput1_4.dll" "$package/vise_core.dll"
+bash "$run" --dry-run 'Title %1'
+grep -Fxq 'test=n;d3dcompiler_47=n;xinput1_4=n,b' "$RECORD.env"
+mv "$package/xinput1_4.dll" "$package/xinput1_4.dll.off"
+bash "$run" --dry-run 'Title %1'
+grep -Fxq 'test=n;d3dcompiler_47=n' "$RECORD.env"
+rm "$package/xinput1_4.dll.off" "$package/vise_core.dll"
 rc=0
 STATUS=17 LARP_GAME_EXE="$game" bash "$run" || rc=$?
 [[ $rc == 17 ]]

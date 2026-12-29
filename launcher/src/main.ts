@@ -20,7 +20,7 @@ import {
 } from './pages/keybinds'
 import { appendLogs, refreshLogs, setAutoScroll, showProcessResult } from './pages/logs'
 import { cancelRemapCapture, resetRemapAction, startRemapCapture } from './pages/remap'
-import { changeMods, refreshMods, setMod } from './pages/mods'
+import { changeMods, installVise, refreshMods, setMod } from './pages/mods'
 import {
   ingestLogMetrics,
   resetLiveMetrics,
@@ -283,7 +283,8 @@ function wireEvents(): void {
     } else if (target.dataset.mod && target instanceof HTMLInputElement) {
       const action: ModChange = JSON.parse(decodeURIComponent(target.dataset.mod))
       const checked = target.checked
-      void changeMods(() => setMod(action, checked))
+      if (action.kind === 'vise-install') void installVise(checked)
+      else void changeMods(() => setMod(action, checked))
     } else if (target.dataset.autoscroll && target instanceof HTMLInputElement) {
       setAutoScroll(target.checked)
     } else if (target.dataset.launcher === 'rememberWindowState' && target instanceof HTMLInputElement) {

@@ -941,6 +941,29 @@ fn toggle_vise(state: State<'_, Launcher>, config: Config, enabled: bool) -> Rep
     change_mod(&state, || mods::set_vise_enabled(&config, enabled))
 }
 
+// Downloads, so on a thread that may block. Play and other changes wait;
+// settings stay editable meanwhile, as the folder is not theirs.
+#[tauri::command]
+async fn install_vise(state: State<'_, Launcher>, config: Config) -> Reply<()> {
+    let state = state.inner().clone();
+    async_runtime::spawn_blocking(move || {
+        let (_operation, settings) =
+            begin_operation(&state, "Another launcher operation is in progress")?;
+        drop(settings);
+        if state.runner.busy() {
+            return Err("Stop the current operation before changing mods.".into());
+        }
+        reply(mods::vise_install::install(&config))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+fn remove_vise(state: State<'_, Launcher>, config: Config) -> Reply<usize> {
+    change_mod(&state, || mods::vise_install::remove(&config))
+}
+
 #[tauri::command]
 fn toggle_vise_item(state: State<'_, Launcher>, config: Config, kind: String, name: String, enabled: bool) -> Reply<()> {
     change_mod(&state, || mods::set_vise_item_enabled(&config, &kind, &name, enabled))
@@ -1130,6 +1153,8 @@ fn main() {
             open_mods_folder,
             toggle_vise,
             toggle_vise_item,
+            install_vise,
+            remove_vise,
             mods::updates::link_mod,
             mods::updates::check_mod_update,
             open_link,

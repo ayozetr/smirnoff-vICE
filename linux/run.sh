@@ -222,6 +222,12 @@ else
     export WINEDLLOVERRIDES="${WINEDLLOVERRIDES:+$WINEDLLOVERRIDES;}d3d12,d3d12core,dxgi=n"
 fi
 export WINEDLLOVERRIDES="${WINEDLLOVERRIDES:+$WINEDLLOVERRIDES;}d3dcompiler_47=n"
+# VISE loads through its own xinput1_4.dll beside svice.exe, which Wine skips
+# for its builtin one unless told otherwise. Turning VISE off in the launcher
+# renames that file, which also ends this override.
+if [[ -f $bin/xinput1_4.dll && -f $bin/vise_core.dll ]]; then
+    export WINEDLLOVERRIDES="$WINEDLLOVERRIDES;xinput1_4=n,b"
+fi
 # Pass a Windows path to avoid GE-Proton routing the CLI via a GUI shim
 # which loses stdout and the process exit status.
 cmd=("$command_path" "$(wine_path "$bin/svice.exe")" "${args[@]}")

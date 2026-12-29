@@ -17,6 +17,7 @@ use sha2::{Digest, Sha256};
 use crate::config::Config;
 
 pub mod updates;
+pub mod vise_install;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -24,6 +25,8 @@ pub struct ModList {
     pub folders: Vec<ModFolder>,
     pub mods: Vec<ModEntry>,
     pub vise: Option<Vise>,
+    /// The VISE the launcher can download, while none is installed.
+    pub vise_download: Option<vise_install::Offer>,
     pub no_mods: bool,
     pub warnings: Vec<String>,
     pub updates: HashMap<PathBuf, Option<updates::Source>>,
@@ -66,6 +69,8 @@ pub struct Vise {
     /// Mods in one folder each. None when there is no such folder and the
     /// installed VISE does not say that it loads them.
     pub packages: Option<VisePackages>,
+    /// The launcher installed this VISE and can remove it.
+    pub managed: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -796,6 +801,7 @@ fn vise(config: &Config, warnings: &mut Vec<String>) -> Result<Option<Vise>> {
         plugins,
         scripts,
         packages,
+        managed: vise_install::managed(dir),
         plugins_dir: settings.plugins,
         scripts_dir: settings.scripts,
     }))
@@ -805,7 +811,8 @@ pub fn list(config: &Config) -> ModList {
     let mut warnings = Vec::new();
     let folders = native_folders(config, extra_dir(config), &mut warnings);
     let mods = native_mods(&folders, &mut warnings);
-    let vise = if runner(config).is_ok() {
+    let ready = runner(config).is_ok();
+    let vise = if ready {
         vise(config, &mut warnings).unwrap_or_else(|e| {
             warnings.push(format!("VISE: {e:#}"));
             None
@@ -816,6 +823,9 @@ pub fn list(config: &Config) -> ModList {
     ModList {
         folders,
         mods,
+        // Not while a VISE that cannot be read is there.
+        vise_download: (ready && vise.is_none() && vise_root(config).is_ok_and(|dir| dir.is_none()))
+            .then(vise_install::offer),
         vise,
         warnings,
         updates: HashMap::new(),
@@ -1042,6 +1052,19 @@ mod tests {
             );
             fs::write(self.root.join(PROXY), proxy).unwrap();
         }
+    }
+
+    #[test]
+    fn vise_is_offered_for_download_only_while_none_is_installed() {
+        let f = Fixture::new();
+        let before = list(&f.config);
+        assert!(before.vise.is_none());
+        assert_eq!(before.vise_download.map(|offer| offer.version), Some(vise_install::VERSION));
+        f.install_vise();
+        let after = list(&f.config);
+        assert!(after.vise_download.is_none());
+        // Installed by hand: the launcher only toggles it.
+        assert!(!after.vise.unwrap().managed);
     }
 
     #[test]

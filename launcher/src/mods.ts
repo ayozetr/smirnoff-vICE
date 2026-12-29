@@ -13,6 +13,8 @@ type Vise = {
   watch: boolean; plugins: ModFile[]; scripts: ModFile[]
   /** Mods in one folder each, which newer VISE versions load. */
   packages?: { dir: string; supported: boolean; items: Package[]; unreadable: string[] } | null
+  /** The launcher installed it and can remove it. */
+  managed?: boolean
 }
 export interface ModList {
   profiles?: ModProfiles | null
@@ -21,13 +23,15 @@ export interface ModList {
   noMods: boolean
   warnings: string[]
   vise: Vise | null
+  /** The VISE the launcher downloads when it is turned on, while none is installed. */
+  viseDownload?: { version: string; size: number } | null
   updates: Record<string, ModSource | null>
 }
 
 // Each row is bound to the exact file shown. A rescan or reordering never
 // retargets a click to another file at the same position.
 export type ModChange =
-  | { kind: 'native' | 'vise' }
+  | { kind: 'native' | 'vise' | 'vise-install' }
   | { kind: 'file'; path: string }
   | { kind: 'plugin' | 'script' | 'package'; name: string }
 
@@ -103,9 +107,20 @@ export function renderMods(list: ModList | undefined, extra: string, nativeOff: 
     }).join('') + (found.unreadable.length
       ? `<p class="mod-note">${esc(t('VISE cannot read these folders: {0}', found.unreadable.join(', ')))}</p>` : '')
   }
+  // Off by default: nothing is downloaded until the switch is turned on.
+  const offer = list.viseDownload
+  const viseOffer = !vise && offer ? `
+    <section class="mod-group">
+      ${row('VISE', { kind: 'vise-install' }, false,
+        t('Not installed. Turning it on downloads VISE {0} ({1} MB) from its GitHub release.', offer.version,
+          (offer.size / 1048576).toFixed(1)))}
+    </section>` : ''
+  const viseRemove = vise?.managed ? `<div class="mod-folder"><p>${esc(t('Installed by the launcher.'))}</p>
+      <button type="button" class="btn ghost" data-action="mods-vise-remove" id="mods-vise-remove" ${busy ? 'disabled' : ''}>${icons.trash}${esc(t('Remove VISE'))}</button></div>` : ''
   const visePanel = vise ? `
     <section class="mod-group">
       ${row('VISE', { kind: 'vise' }, vise.enabled, vise.canToggle ? '' : t('Check the VISE installation.'), !vise.canToggle)}
+      ${viseRemove}
       ${group('plugin', vise.pluginsDir, vise.plugins)}
       ${group('script', vise.scriptsDir, vise.scripts)}
       ${packageGroup()}
@@ -125,7 +140,7 @@ export function renderMods(list: ModList | undefined, extra: string, nativeOff: 
     <section class="mod-group${disabled ? ' is-off' : ''}">
       ${list.folders.length ? native : `<p class="mod-note">${esc(t('Check the game folder and VODKA core in Settings → Launcher → Folders.'))}</p>`}
     </section>
-    ${visePanel}
+    ${visePanel}${viseOffer}
     <div class="mod-folder extra-folder">
       <div><strong>${esc(t('Extra mods folder'))}</strong>
         <p>${esc(t('Optional. Mods here load first.'))}</p>
