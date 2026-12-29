@@ -18,16 +18,19 @@ pub(super) enum Place {
     Corner,
     Top,
     Alert,
+    /// An achievement's notice, where the player chose (`fit::Look`).
+    Toast,
 }
 
 // Notices avoid the panels recorded before them. F10 has the advisor's
 // information already and must stay above the non-interactive F9 panel.
-pub(super) const PLACES: [Place; 4] = [Place::Corner, Place::Top, Place::Alert, Place::Middle];
+pub(super) const PLACES: [Place; 5] = [Place::Corner, Place::Top, Place::Alert, Place::Toast, Place::Middle];
 
 enum Scene {
     Settings(SettingsView),
     Perf(PerfView),
     Notice(Notice),
+    Toast(Notice),
 }
 
 struct Slot {
@@ -50,7 +53,7 @@ struct Drawn {
     panel: Option<Arc<Prepared>>,
 }
 
-static SLOTS: [Mutex<Option<Slot>>; 4] = [const { Mutex::new(None) }; 4];
+static SLOTS: [Mutex<Option<Slot>>; 5] = [const { Mutex::new(None) }; 5];
 static SHOWN: AtomicU32 = AtomicU32::new(0);
 
 impl Place {
@@ -95,7 +98,7 @@ impl Place {
     pub(super) fn panel(self, host: &Host, output: Output, room: Room) -> Option<(Arc<Prepared>, Arc<Job>)> {
         let mut guard = self.slot();
         let slot = guard.as_mut()?;
-        let room = if matches!(self, Self::Top | Self::Alert) { room } else { Room::default() };
+        let room = if matches!(self, Self::Top | Self::Alert | Self::Toast) { room } else { Room::default() };
         if let Some(job) = slot.request(output, room) {
             if matches!(self, Self::Middle | Self::Corner) && let Some(worker) = worker() {
                 // A full channel already guarantees a scan of both slots.
@@ -137,7 +140,7 @@ impl Slot {
             if current(&drawn.job) && Arc::ptr_eq(&self.scene, &drawn.job.scene) {
                 return None;
             }
-            if !compatible(&drawn.job) || matches!(&*self.scene, Scene::Notice(_)) {
+            if !compatible(&drawn.job) || matches!(&*self.scene, Scene::Notice(_) | Scene::Toast(_)) {
                 self.drawn = None;
                 self.presented = None;
             }
@@ -183,6 +186,7 @@ impl Job {
                 fit::perf(size, view.size(), self.output.percent, self.output.position, safe_top)
             }
             Scene::Notice(view) => fit::notice(size, self.room, view),
+            Scene::Toast(view) => fit::toast(size, self.room, view, fit::Look::chosen()),
         }
     }
 
@@ -195,7 +199,7 @@ impl Job {
         let picture = match &*self.scene {
             Scene::Settings(view) => view.draw_with_opacity(theme, fit.scale, self.output.opacity),
             Scene::Perf(view) => view.draw_with_opacity(theme, fit.scale, self.output.opacity),
-            Scene::Notice(view) => view.draw_with_opacity(theme, fit.scale, fit.most, self.output.opacity),
+            Scene::Notice(view) | Scene::Toast(view) => view.draw_with_opacity(theme, fit.scale, fit.most, self.output.opacity),
         };
         copy::prepare(host, &self.pool, self.output, &picture, fit).map(Some).ok_or(())
     }
@@ -322,6 +326,24 @@ pub(crate) fn show_notice(notice: Notice) {
 
 pub(crate) fn hide_alert() {
     Place::Alert.hide();
+}
+
+/// How long an achievement's notice stays ([`show_achievement`]); its owner
+/// takes it away ([`hide_achievement`]).
+pub const ACHIEVEMENT_SECONDS: f32 = 5.2;
+
+/// Shows an achievement's notice from the next present on, in place of the
+/// one shown. `false`: not now, for the settings menu is open.
+pub fn show_achievement(notice: Notice) -> bool {
+    if menu_shown() {
+        return false;
+    }
+    Place::Toast.show(Scene::Toast(notice));
+    true
+}
+
+pub fn hide_achievement() {
+    Place::Toast.hide();
 }
 
 /// The progress card is at the top of the picture.

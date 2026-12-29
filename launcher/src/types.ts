@@ -16,7 +16,7 @@ export type Language =
   | 'ja'
   | 'ko'
   | 'vi'
-export type Tab = 'Play' | 'Settings' | 'Benchmark' | 'Saves' | 'Mods' | 'System' | 'Logs'
+export type Tab = 'Play' | 'Settings' | 'Benchmark' | 'Saves' | 'Achievements' | 'Mods' | 'System' | 'Logs'
 export type ProcessKind = 'play' | 'shaders' | 'profile'
 export type SettingsTab = 'graphics' | 'display' | 'controls' | 'game' | 'launcher' | 'advanced' | 'experimental' | 'keybinds' | 'buttons' | 'version'
 export type SprintMode = 'click' | 'hold' | 'tap' | 'holda'
@@ -83,6 +83,11 @@ export interface LaunchOptions {
   /** 'last', 'primary' or the id of a display. */
   gameDisplay: string
   gameDisplayName: string
+  /** Offline achievements and their in-game notice (`LARP_ACHIEVEMENTS`). */
+  achievements: boolean
+  achievementSize: 'normal' | 'small' | 'large'
+  achievementPlace: 'top' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom' | 'bottom-right'
+  achievementVolume: 'normal' | 'off' | 'low' | 'high'
 }
 
 export interface Theme {

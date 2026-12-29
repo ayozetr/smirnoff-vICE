@@ -29,6 +29,7 @@ import {
   updateShaderDrawer,
 } from './pages/play'
 import { refreshPlaytime, refreshSaveSources } from './pages/saves'
+import { refreshAchievements } from './pages/achievements'
 import {
   selectSettingsSection,
   drawSettingsTabContent,
@@ -579,6 +580,7 @@ function handleProcessStatus(payload: DiagnosticStatus): void {
     if (!hasSummary) showProcessResult(state.process)
     if (state.process.kind === 'play') {
       if (state.tab === 'Saves') void refreshSaveSources()
+      if (state.tab === 'Achievements') void refreshAchievements()
       void refreshSettings()
       void refreshBindings()
     }

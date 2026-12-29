@@ -284,7 +284,7 @@ pub(crate) fn record(
     };
     let low_ram = crate::heaps::low_ram();
     for place in PLACES {
-        if menu && matches!(place, Place::Top | Place::Alert) {
+        if menu && matches!(place, Place::Top | Place::Alert | Place::Toast) {
             continue;
         }
         let output = Output::new(place, (width, height));
@@ -312,7 +312,7 @@ pub(crate) fn record(
             Place::Corner => room.reserve(output.position, panel.fit, f.Width, f.Height),
             Place::Top => room.top_bottom = panel.fit.y + f.Height,
             Place::Middle => batch.menu = Some(job),
-            Place::Alert => {}
+            Place::Alert | Place::Toast => {}
         }
         batch.panels.push((panel, first));
     }
@@ -522,7 +522,7 @@ mod tests {
         let snapshot = || PLACES.map(|p| Output::new(p, (1920, 1080)));
         let initial = snapshot();
         assert_eq!(initial[0].position, PanelPosition::TopLeft);
-        assert_eq!(initial[3].percent, 100);
+        assert_eq!(initial[4].percent, 100);
         assert_eq!(initial[0].opacity, 80);
         ask_panel_scale(500);
         assert_eq!(snapshot()[0].percent, 200);
@@ -534,8 +534,8 @@ mod tests {
         ask_panel_position(PanelPosition::TopLeft);
         for percent in [0, 75, 115, 500, 100] {
             ask_menu_scale(percent);
-            assert_eq!(snapshot()[3].percent, percent.clamp(75, 115));
-            assert_eq!(&snapshot()[..3], &initial[..3]);
+            assert_eq!(snapshot()[4].percent, percent.clamp(75, 115));
+            assert_eq!(&snapshot()[..4], &initial[..4]);
         }
         for percent in [0, 40, 100, 500, 80] {
             ask_overlay_opacity(percent);

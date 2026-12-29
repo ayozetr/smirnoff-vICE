@@ -1,0 +1,108 @@
+/* The Achievements page, in the shell's own surfaces and accent. */
+.achievements-page { display: flex; flex-direction: column; gap: 22px; }
+
+.achievements-page .ach-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px 24px;
+  margin-bottom: 0;
+}
+.achievements-page .ach-summary { flex: 1 1 320px; min-width: 0; }
+.achievements-page .ach-summary p {
+  margin-top: 4px;
+  color: var(--fg-muted);
+  font-size: 14px;
+}
+.ach-meter {
+  margin-top: 12px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--well);
+  overflow: hidden;
+}
+.ach-meter > i,
+.ach-far > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width var(--dur, 160ms) var(--ease);
+}
+
+.achievements-page .callout { margin: 0; }
+.ach-private { margin: 10px 0 2px; }
+
+.ach-list-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.ach-count { opacity: 0.7; font-variant-numeric: tabular-nums; }
+
+.ach-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 8px;
+  padding-top: 12px;
+}
+.ach-card {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--raise);
+  overflow-wrap: anywhere;
+}
+.ach-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--r);
+  background: var(--well);
+  color: var(--fg-subtle, var(--fg-muted));
+}
+.ach-icon svg { width: 20px; height: 20px; }
+.ach-card.is-got .ach-icon { background: var(--accent); color: var(--accent-fg); }
+.ach-card.is-got.is-rare .ach-icon { background: var(--warn); color: var(--bg); }
+.ach-text h3 {
+  font: 700 14.5px/1.3 var(--font-sans);
+  color: var(--fg);
+}
+.ach-card:not(.is-got) .ach-text h3 { color: var(--fg-muted); }
+.ach-text p {
+  margin-top: 2px;
+  color: var(--fg-muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.ach-foot { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.ach-foot .ach-when { margin: 0; color: var(--fg-subtle, var(--fg-muted)); font-size: 12px; }
+.ach-far {
+  flex: 1;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--well);
+  overflow: hidden;
+}
+.ach-percent { color: var(--fg-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.ach-points {
+  font: 800 15px/1.3 var(--font-display);
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ach-points small { margin-inline-start: 2px; font-size: 11px; font-weight: 700; }
+.ach-card.is-got .ach-points { color: var(--accent); }
+.ach-card.is-got.is-rare .ach-points { color: var(--warn); }
+.ach-empty { padding-block: 14px; color: var(--fg-muted); font-size: 13px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ach-meter > i, .ach-far > i { transition: none; }
+}

@@ -5,6 +5,7 @@ import { t } from './i18n'
 import { refreshBindings } from './pages/keybinds'
 import { updateFactsBar } from './pages/play'
 import { refreshSaveSources, rememberFolder } from './pages/saves'
+import { refreshAchievements } from './pages/achievements'
 import { drawSettingsTabContent, flushPendingWrites } from './pages/settings'
 import { refreshPcChecks, refreshRuntimes } from './pages/system'
 import { refreshSettings, saveConfig } from './persistence'
@@ -191,6 +192,7 @@ async function savePath(key: keyof Paths | 'mfgUnlocker', value: string, edit?: 
       state.savesExtra = null
       state.saveSourcesRequest++
       state.saveSources = null
+      if (state.tab === 'Achievements') void refreshAchievements()
       if (state.tab === 'Saves') {
         views.renderPane()
         void refreshSaveSources()

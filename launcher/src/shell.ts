@@ -15,6 +15,7 @@ import { refreshBindings } from './pages/keybinds'
 import { resetPlaytime } from './pages/settings-launcher-rows'
 import { resetRemap } from './pages/remap'
 import { logsPage, renderLogActions, runLogAction } from './pages/logs'
+import { achievementsPage, refreshAchievements, runAchievementsAction } from './pages/achievements'
 import { benchmarkPage } from './pages/benchmark'
 import { modsPage, refreshMods, runModAction } from './pages/mods'
 import { gameFileWarning, launchNotices, playHeading, playPage, updateFactsBar, updateQuickGraphics, updateShaderDrawer } from './pages/play'
@@ -77,6 +78,7 @@ const pages: Record<Tab, { label: string; icon: string; page: Page }> = {
   Settings: { label: 'Settings', icon: icons.settings, page: settingsPage },
   Benchmark: { label: 'Benchmark', icon: icons.benchmark, page: benchmarkPage },
   Saves: { label: 'Saves', icon: icons.folder, page: savesPage },
+  Achievements: { label: 'Achievements', icon: icons.achievements, page: achievementsPage },
   Mods: { label: 'Mods', icon: icons.mods, page: modsPage },
   System: { label: 'System', icon: icons.setup, page: systemPage },
   Logs: { label: 'Logs', icon: icons.console, page: logsPage },
@@ -161,6 +163,8 @@ function getTopbarSubtitle(): string {
       return t('Measure frame rates with VIrage and compare runs.')
     case 'Saves':
       return t('VODKA backs up your saves before every import or update.')
+    case 'Achievements':
+      return t('Kept in your data folder on this PC. Nothing is sent anywhere.')
     case 'Logs':
       return ''
   }
@@ -412,7 +416,7 @@ function applyTokenColorChange(tokenKey: string, hexValue: string, fromCoreAccen
   scheduleColorSave()
 }
 
-const primary: Tab[] = ['Settings', 'Saves', 'Mods', 'System']
+const primary: Tab[] = ['Settings', 'Saves', 'Achievements', 'Mods', 'System']
 const subTabs: Partial<Record<Tab, string[]>> = {
   get System() {
     return state.boot?.platform.actions.includes('benchmark')
@@ -495,7 +499,7 @@ function updateHints(): void {
 
 export function navigate(event: KeyboardEvent): boolean {
   if (event.isComposing || event.altKey || state.editingProfile) return false
-  if (event.ctrlKey && /^[1-4]$/.test(event.key)) {
+  if (event.ctrlKey && /^[1-5]$/.test(event.key)) {
     selectTab(primary[Number(event.key) - 1], true)
   } else if (!event.ctrlKey && !event.metaKey && !event.shiftKey && /^[qe]$/i.test(event.key) &&
       !(event.target as Element).closest('input:not([type=range],[type=checkbox]), textarea, select, :is([contenteditable], :popover-open)')) {
@@ -625,6 +629,7 @@ function normalizeTab(value: string): Tab {
     case 'Play':
     case 'Settings':
     case 'Saves':
+    case 'Achievements':
     case 'Mods':
     case 'System':
     case 'Logs': return value
@@ -656,6 +661,7 @@ function selectTab(destination: string, focus = false): void {
       if (!state.runtimeBusy && !state.runtimeAuto?.active) void refreshRuntimes()
     }
     if (state.tab === 'Saves') void refreshSaveSources()
+    if (state.tab === 'Achievements') void refreshAchievements()
     if (state.tab === 'Mods') void refreshMods()
   }
   if (focus) el('tab-' + primaryTab())?.focus()
@@ -955,6 +961,10 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     case 'saves-import':
     case 'saves-use':
       await runSaveAction(name, triggerBtn)
+      break
+    case 'achievements-filter':
+    case 'achievements-refresh':
+      runAchievementsAction(name, triggerBtn)
       break
     case 'previous-versions':
       await showPreviousVersions()

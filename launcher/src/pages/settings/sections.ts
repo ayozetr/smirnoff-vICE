@@ -37,6 +37,7 @@ export const groups: Partial<Record<SettingsTab, Group[]>> = {
     ['General', ['gameLanguage', 'skipIntro', 'discordPresence', 'discordShowActivity', 'discordShowCharacter', 'discordShowFps']],
     ['Camera', ['first_person', 'first_person_fov']],
     ['Fixes', ['steadierSound', 'weatherFix', 'rainFix', 'rain_fix']],
+    ['Achievements', ['achievements', 'achievementSize', 'achievementPlace', 'achievementVolume']],
     ['Owned content', ['ultimateEdition', 'viceCityPack']],
   ],
   launcher: [

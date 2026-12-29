@@ -974,6 +974,10 @@ fn every_key_prepare_command_sets_is_managed() {
     launch.dstorage_cache_gb = Some(4);
     launch.gpu_crash_diagnostics = true;
     launch.game_display = "primary".into();
+    launch.achievements = true;
+    launch.achievement_size = "small".into();
+    launch.achievement_place = "top-left".into();
+    launch.achievement_volume = "high".into();
     let child = prepare_command(&config, &root, Kind::Play).unwrap();
     let set: Vec<String> = child
         .get_envs()
@@ -992,6 +996,10 @@ fn every_key_prepare_command_sets_is_managed() {
         "LARP_DUALSENSE",
         "LARP_DS_SDL",
         "LARP_DISPLAY",
+        "LARP_ACHIEVEMENTS",
+        "LARP_ACHIEVEMENT_SIZE",
+        "LARP_ACHIEVEMENT_PLACE",
+        "LARP_ACHIEVEMENT_VOLUME",
     ] {
         assert!(
             set.iter().any(|k| k == key),

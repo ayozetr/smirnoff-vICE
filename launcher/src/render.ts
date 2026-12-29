@@ -324,6 +324,9 @@ function getFieldDimState(key: string): { disabled: boolean; offHint?: string } 
   if (!state.config.launch.dsTriggers && ownTriggers.includes(key)) {
     return { disabled: true, offHint: t('Turn on {0} first.', t('Adaptive triggers')) }
   }
+  if (['achievementSize', 'achievementPlace', 'achievementVolume'].includes(key) && !state.config.launch.achievements) {
+    return { disabled: true, offHint: t('Turn on {0} first.', t('Achievements')) }
+  }
   const up = settingValue('upscaler')
   const fg = settingValue('frame_generation')
   const fgOff = fg === 'default' || fg === 'off'

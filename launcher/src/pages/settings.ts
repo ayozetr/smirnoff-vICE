@@ -20,6 +20,7 @@ import { esc } from '../ui'
 import { type Page, views } from '../views'
 import { drawGraphicsTop, showPreset } from './settings/graphics-top'
 import { watchPadLook } from './remap'
+import { previewAchievementSound } from './achievements'
 import { renderDlssRuntimeCallouts } from './settings/presets'
 import { renderSection } from './settings/rows'
 import { filterRow, highlighted, searchTerms } from './settings/search'
@@ -55,6 +56,10 @@ function syncSliderInPlace(key: string): void {
 function refreshSettingsViewPreservingFocus(): void {
   if (state.tab === 'Play') {
     views.updateQuickGraphics()
+    return
+  }
+  if (state.tab === 'Achievements') {
+    views.renderPane()
     return
   }
   if (state.tab !== 'Settings') return
@@ -95,6 +100,7 @@ function setLaunchOptionValue(key: keyof LaunchOptions, value: string | boolean 
     : typeof value === 'boolean' ? (value ? t('On') : t('Off'))
     : value == null ? t('Default') : formatChoiceLabel(String(value))
   void saveConfig(`${label}: ${valStr}`).catch(() => undefined)
+  if (key === 'achievementVolume') previewAchievementSound()
   refreshSettingsViewPreservingFocus()
 }
 

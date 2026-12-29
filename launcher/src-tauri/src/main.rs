@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod achievements;
 mod benchmark;
 mod bindings;
 mod budget;
@@ -1118,6 +1119,7 @@ fn main() {
             export_profile,
             load_settings,
             load_vram_observed,
+            achievements::list_achievements,
             playtime::playtime_seconds,
             playtime::reset_playtime,
             save_settings,

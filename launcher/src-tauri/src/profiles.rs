@@ -155,6 +155,10 @@ fn portable_launch(json: &str) -> Result<LaunchOptions> {
         "gpuCrashAuto",
         "gameDisplay",
         "gameDisplayName",
+        "achievements",
+        "achievementSize",
+        "achievementPlace",
+        "achievementVolume",
     ] {
         fields.remove(local_key);
     }
@@ -508,7 +512,10 @@ pub(crate) fn export(config: Config, path: &Path) -> Result<()> {
     })?;
     // Older launchers reject unknown keys even when set to local defaults.
     if let Some(launch) = file["launch"].as_object_mut() {
-        for key in ["steadierSound", "gpuCrashAuto", "gameDisplay", "gameDisplayName"] {
+        for key in [
+            "steadierSound", "gpuCrashAuto", "gameDisplay", "gameDisplayName",
+            "achievements", "achievementSize", "achievementPlace", "achievementVolume",
+        ] {
             launch.remove(key);
         }
         if launch.get("rrPreset").and_then(Value::as_str) == Some("auto") {
@@ -855,7 +862,10 @@ mod tests {
         let file: serde_json::Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
         assert_eq!(file["name"], "Default");
         let mut launch = serde_json::to_value(crate::config::LaunchOptions::default()).unwrap();
-        for key in ["steadierSound", "gpuCrashAuto", "gameDisplay", "gameDisplayName"] {
+        for key in [
+            "steadierSound", "gpuCrashAuto", "gameDisplay", "gameDisplayName",
+            "achievements", "achievementSize", "achievementPlace", "achievementVolume",
+        ] {
             assert!(launch.as_object_mut().unwrap().remove(key).is_some());
         }
         assert_eq!(launch.as_object_mut().unwrap().remove("rrPreset").unwrap(), "auto");
@@ -976,6 +986,9 @@ mod tests {
         assert_eq!(shared["launch"].get("gpuCrashAuto"), None);
         assert_eq!(shared["launch"].get("gameDisplay"), None);
         assert_eq!(shared["launch"].get("gameDisplayName"), None);
+        assert_eq!(shared["launch"].get("achievements"), None);
+        shared["launch"]["achievements"] = true.into();
+        shared["launch"]["achievementPlace"] = "bottom".into();
         shared["launch"]["mfgUnlocker"] = serde_json::json!("Z:\\untrusted.dll");
         shared["launch"]["ultimateEdition"] = false.into();
         shared["launch"]["viceCityPack"] = false.into();
@@ -994,6 +1007,7 @@ mod tests {
         assert!(config.launch.ultimate_edition && config.launch.vice_city_pack);
         assert_eq!(config.launch.game_language, "fr-FR");
         assert!(config.launch.steadier_sound);
+        assert!(!config.launch.achievements && config.launch.achievement_place == "top", "achievements are this PC's own");
         assert!(!config.launch.auto_runtimes && !config.launch.gpu_crash_auto);
         assert!(config.launch.disable_native_mods && !config.launch.auto_minimize && config.launch.gpu_crash_diagnostics);
         assert!(

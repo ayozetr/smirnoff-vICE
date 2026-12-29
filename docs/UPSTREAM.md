@@ -12,6 +12,7 @@ smirnoff-vICE started from VODKA v0.8.1 (commit `da4549a`), itself a fork of lar
 | Tequila e314476 | recompdev | Series S's hand sharpening left out under DLSS, FSR and XeSS |
 | Tequila accf510 | recompdev | Card kept awake behind menus and black screens, opt-in here |
 | Tequila be81e62, c9927c7 | recompdev (after larp-more-better, sov87) | Newer weather fix, still off by default |
+| Tequila 667af495, 6b3ef414, 6da42077, 824a0367, c74f0b07, 0b697e27, 3b505834 | recompdev (after larp-more-better, VODKA, Darner) | Offline achievements, off by default: the game's own count, a local store, a notice and the launcher's Achievements page; the notice, its chime and the page are redrawn in this project's style, and Tequila's native renderer parts are left out |
 | VODKA #3844 | HombaGay420 | Ends the title with `ExitProcess` under Wine so the NVIDIA driver keeps its shader disk cache |
 | VODKA #2769 | eth0ws | 2 GiB NVIDIA shader heap under Proton through `DXVK_NVAPI_DRS_SETTINGS` |
 | VODKA #2680 | HombaGay420 | A held key no longer flips automatic prompts to key caps |

@@ -138,6 +138,14 @@ pub struct LaunchOptions {
     /// That display's own name, to show while it is disconnected.
     #[serde(deserialize_with = "text_or_empty")]
     pub game_display_name: String,
+    /// Offline achievements, kept on this PC and announced in game
+    /// (`LARP_ACHIEVEMENTS=1`). Off by default.
+    pub achievements: bool,
+    /// The notice's size, place and chime ([`ACHIEVEMENT_SIZES`],
+    /// [`ACHIEVEMENT_PLACES`], [`achievement_volume`]).
+    pub achievement_size: String,
+    pub achievement_place: String,
+    pub achievement_volume: String,
 }
 
 /// Anything but a string reads as empty instead of failing the whole file.
@@ -165,6 +173,10 @@ impl LaunchOptions {
             gpu_crash_auto: defaults.gpu_crash_auto,
             game_display: defaults.game_display,
             game_display_name: defaults.game_display_name,
+            achievements: defaults.achievements,
+            achievement_size: defaults.achievement_size,
+            achievement_place: defaults.achievement_place,
+            achievement_volume: defaults.achievement_volume,
             ..self.clone()
         }
     }
@@ -186,6 +198,10 @@ impl LaunchOptions {
             gpu_crash_auto: local.gpu_crash_auto,
             game_display: local.game_display.clone(),
             game_display_name: local.game_display_name.clone(),
+            achievements: local.achievements,
+            achievement_size: local.achievement_size.clone(),
+            achievement_place: local.achievement_place.clone(),
+            achievement_volume: local.achievement_volume.clone(),
             ..self.clone()
         }
     }
@@ -240,6 +256,10 @@ impl Default for LaunchOptions {
             mfg_unlocker: PathBuf::new(),
             game_display: crate::displays::LAST.into(),
             game_display_name: String::new(),
+            achievements: false,
+            achievement_size: ACHIEVEMENT_SIZES[0].into(),
+            achievement_place: ACHIEVEMENT_PLACES[0].into(),
+            achievement_volume: ACHIEVEMENT_VOLUMES[0].0.into(),
         }
     }
 }
@@ -287,6 +307,17 @@ pub const SUPPORTED_GAME_LANGUAGES: &[&str] = &[
 ];
 
 pub(crate) const TRIGGER_STRENGTHS: &[&str] = &["strong", "medium", "weak", "off"];
+
+/// What the game takes for an achievement's notice, each with its default
+/// first (Adapted from Tequila v0.8.2, GPL-3.0-or-later).
+pub(crate) const ACHIEVEMENT_SIZES: &[&str] = &["normal", "small", "large"];
+pub(crate) const ACHIEVEMENT_PLACES: &[&str] = &["top", "top-left", "top-right", "bottom-left", "bottom", "bottom-right"];
+/// How loud the chime is, out of 100 (as in `launcher/src/pages/achievements.ts`).
+const ACHIEVEMENT_VOLUMES: [(&str, u8); 4] = [("normal", 50), ("off", 0), ("low", 25), ("high", 85)];
+
+pub(crate) fn achievement_volume(name: &str) -> Option<u8> {
+    ACHIEVEMENT_VOLUMES.iter().find(|(known, _)| *known == name).map(|&(_, volume)| volume)
+}
 pub(crate) const LIGHTBAR_MODES: &[&str] = &["dynamic", "off", "blue", "red", "amber", "magenta", "white"];
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
@@ -583,6 +614,25 @@ impl Config {
                 launch.ds_trigger_strength, defaults.ds_trigger_strength
             );
             launch.ds_trigger_strength = defaults.ds_trigger_strength;
+            dirty = true;
+        }
+        if !ACHIEVEMENT_SIZES.contains(&launch.achievement_size.as_str())
+            || !ACHIEVEMENT_PLACES.contains(&launch.achievement_place.as_str())
+            || achievement_volume(&launch.achievement_volume).is_none()
+        {
+            eprintln!(
+                "Repaired invalid launcher config ({scope}): achievement notice {:?} {:?} {:?} -> defaults",
+                launch.achievement_size, launch.achievement_place, launch.achievement_volume
+            );
+            if !ACHIEVEMENT_SIZES.contains(&launch.achievement_size.as_str()) {
+                launch.achievement_size = defaults.achievement_size.clone();
+            }
+            if !ACHIEVEMENT_PLACES.contains(&launch.achievement_place.as_str()) {
+                launch.achievement_place = defaults.achievement_place.clone();
+            }
+            if achievement_volume(&launch.achievement_volume).is_none() {
+                launch.achievement_volume = defaults.achievement_volume.clone();
+            }
             dirty = true;
         }
         if !LIGHTBAR_MODES.contains(&launch.ds_lightbar.as_str()) {

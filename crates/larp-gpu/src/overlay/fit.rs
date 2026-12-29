@@ -149,6 +149,93 @@ pub(super) fn notice((width, height): (u32, u32), room: Room, view: &Notice) -> 
     None
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Across {
+    Left,
+    Middle,
+    Right,
+}
+
+/// How large the player wants an achievement's notice, and where.
+/// Adapted from Tequila v0.8.2, GPL-3.0-or-later.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Look {
+    pub size: f32,
+    pub across: Across,
+    pub bottom: bool,
+}
+
+impl Look {
+    /// `LARP_ACHIEVEMENT_SIZE`: `small`, `large`, else in between.
+    /// `LARP_ACHIEVEMENT_PLACE`: `top-left`, `top-right`, `bottom-left`,
+    /// `bottom`, `bottom-right`, else the middle of the top.
+    pub fn chosen() -> Look {
+        static LOOK: std::sync::OnceLock<Look> = std::sync::OnceLock::new();
+        *LOOK.get_or_init(|| {
+            let of = |name| std::env::var(name).unwrap_or_default();
+            Look::of(&of("LARP_ACHIEVEMENT_SIZE"), &of("LARP_ACHIEVEMENT_PLACE"))
+        })
+    }
+
+    pub fn of(size: &str, place: &str) -> Look {
+        let (across, bottom) = match place.trim() {
+            "top-left" => (Across::Left, false),
+            "top-right" => (Across::Right, false),
+            "bottom-left" => (Across::Left, true),
+            "bottom" => (Across::Middle, true),
+            "bottom-right" => (Across::Right, true),
+            _ => (Across::Middle, false),
+        };
+        let size = match size.trim() {
+            "small" => 0.85,
+            "large" => 1.25,
+            _ => 1.0,
+        };
+        Look { size, across, bottom }
+    }
+}
+
+/// An achievement's notice at its edge of the picture. At the top it stays
+/// clear of F9 in a top corner and of the shaders' progress in the middle.
+pub(super) fn toast((width, height): (u32, u32), room: Room, view: &Notice, look: Look) -> Option<Fit> {
+    if width == 0 || height == 0 {
+        return None;
+    }
+    let unit = height as f32 / 720.0;
+    let pad = (13.0 * unit).round().max(1.0) as u32;
+    let inner = width.checked_sub(2 * pad)?;
+    let scale = ((HUD_SCALE * unit).max(MIN_TEXT_SCALE) * look.size).min(inner as f32 / 300.0);
+    if scale < 0.5 {
+        return None;
+    }
+    let most = inner as f32 / scale;
+    let size = view.size(most);
+    let w = (size.width * scale).round() as u32;
+    let h = (size.height * scale).round() as u32;
+    if w > inner || h.saturating_add(2 * pad) > height {
+        return None;
+    }
+    let x = match look.across {
+        Across::Left => pad,
+        Across::Middle => (width - w) / 2,
+        Across::Right => width - pad - w,
+    };
+    let y = if look.bottom {
+        height - pad - h
+    } else {
+        let mut y = pad;
+        if look.across == Across::Middle {
+            y = y.max(room.top_bottom.saturating_add(pad / 2));
+        }
+        let beside_f9 = room.corner_right > x || room.corner_left.is_some_and(|left| x + w > left);
+        if beside_f9 && room.corner_bottom > 0 {
+            y = y.max(room.corner_bottom.saturating_add(pad / 2));
+        }
+        y
+    };
+    (y.checked_add(h)? <= height).then_some(Fit { x, y, scale, most })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -379,6 +466,46 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    #[test]
+    fn achievement_notice_goes_where_chosen_and_clears_f9() {
+        let view = Notice::Achievement {
+            heading: "Achievement unlocked".into(), name: "Paradise lost".into(),
+            about: "Finish Chapter 1.".into(), worth: "20 G".into(), rare: false,
+        };
+        assert_eq!(Look::of("", ""), Look { size: 1.0, across: Across::Middle, bottom: false });
+        assert_eq!(Look::of("large", "bottom-right"), Look { size: 1.25, across: Across::Right, bottom: true });
+        for output in [(1280, 720), (1920, 1080), (2560, 1440), (3840, 2160), (3440, 1440)] {
+            for size in ["small", "normal", "large"] {
+                for place in ["top", "top-left", "top-right", "bottom-left", "bottom", "bottom-right"] {
+                    let look = Look::of(size, place);
+                    let fit = toast(output, Room::default(), &view, look).unwrap();
+                    let s = view.size(fit.most);
+                    let (w, h) = ((s.width * fit.scale).round() as u32, (s.height * fit.scale).round() as u32);
+                    assert!(fit.x + w <= output.0 && fit.y + h <= output.1, "{output:?} {size} {place}");
+                    assert_eq!(fit.y + h > output.1 / 2, look.bottom, "{output:?} {place}");
+                    match look.across {
+                        Across::Left => assert!(fit.x < output.0 / 4),
+                        Across::Right => assert!(fit.x + w > output.0 * 3 / 4),
+                        Across::Middle => assert!(fit.x.abs_diff(output.0 - fit.x - w) <= 1),
+                    }
+                }
+            }
+            let small = toast(output, Room::default(), &view, Look::of("small", "")).unwrap();
+            let large = toast(output, Room::default(), &view, Look::of("large", "")).unwrap();
+            assert!(small.scale < large.scale);
+            // F9 at the top left: the notice there goes under it.
+            let f9 = Size::new(316.0, 300.0);
+            let at = corner(output, f9, 100, PanelPosition::TopLeft).unwrap();
+            let mut room = Room::default();
+            room.reserve(PanelPosition::TopLeft, at, (f9.width * at.scale).round() as u32, (f9.height * at.scale).round() as u32);
+            let under = toast(output, room, &view, Look::of("", "top-left")).unwrap();
+            assert!(under.y >= room.corner_bottom);
+        }
+        for tiny in [(0, 0), (0, 720), (1280, 0), (16, 16)] {
+            assert!(toast(tiny, Room::default(), &view, Look::of("", "")).is_none());
         }
     }
 }

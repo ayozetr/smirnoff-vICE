@@ -208,6 +208,10 @@ fn configured_play_and_balanced_have_distinct_environment_contracts() {
         ds_lightbar: "amber".into(),
         ds_haptics: false,
         dstorage_cache_gb: Some(0),
+        achievements: true,
+        achievement_size: "large".into(),
+        achievement_place: "bottom-right".into(),
+        achievement_volume: "low".into(),
         ..Default::default()
     };
     config
@@ -271,6 +275,10 @@ fn configured_play_and_balanced_have_distinct_environment_contracts() {
     assert!(!root.join(MFG_UI_INI).exists());
 
     expected.extend([
+        ("LARP_ACHIEVEMENTS", "1"),
+        ("LARP_ACHIEVEMENT_PLACE", "bottom-right"),
+        ("LARP_ACHIEVEMENT_SIZE", "large"),
+        ("LARP_ACHIEVEMENT_VOLUME", "25"),
         ("LARP_ASYNC_COMPUTE", "0"),
         ("LARP_DISCORD", "1"),
         ("LARP_DISCORD_HIDE", "character,fps"),
@@ -549,7 +557,8 @@ const MANAGED: &str = "
     KEPT_MIPS_MB DSTORAGE_CACHE_GB SKIP_INTRO DISPLAY RESOLUTION DISPLAY_MODE HDR HDR_PAPER_WHITE FRAME_RATE FRAME_PACING UPSCALER
     UPSCALER_SCALE SHARPENING SHARPENER RR RR_RAW FRAME_GENERATION FRAME_GENERATOR REFLEX ANTILAG2
     FRAME_WARP_MAX_DEG TEXTURE_DETAIL DEPTH_OF_FIELD FIRST_PERSON VIGNETTE AIM_VIGNETTE DARK_EDGES
-    HEAT_HAZE DRAW_SCALE CROWD_DENSITY TRAFFIC_DENSITY PANEL_SCALE PANEL_KEY COLOR_FILTER";
+    HEAT_HAZE DRAW_SCALE CROWD_DENSITY TRAFFIC_DENSITY PANEL_SCALE PANEL_KEY COLOR_FILTER
+    ACHIEVEMENTS ACHIEVEMENT_SIZE ACHIEVEMENT_PLACE ACHIEVEMENT_VOLUME";
 
 #[test]
 fn every_action_removes_stale_managed_values_and_inherits_user_overrides() {

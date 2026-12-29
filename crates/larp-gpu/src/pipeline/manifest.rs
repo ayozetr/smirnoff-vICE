@@ -314,6 +314,14 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_RAIN_FIX",
     // A CPU patch of the title's letterbox height: no shader or pipeline changes.
     "LARP_NO_LETTERBOX",
+    // Offline achievements (larp-hle `modules/achievements.rs`): a store on
+    // this PC and an overlay notice; no shader or pipeline changes.
+    "LARP_ACHIEVEMENTS",
+    "LARP_ACHIEVEMENT_TOASTS",
+    "LARP_ACHIEVEMENT_SIZE",
+    "LARP_ACHIEVEMENT_PLACE",
+    "LARP_ACHIEVEMENT_VOLUME",
+    "LARP_ACHIEVEMENT_PROGRESS",
     // Where the host keeps its buffers: no shader or pipeline changes.
     "LARP_RESIZABLE_BAR",
     "LARP_VSYNC",
@@ -1543,7 +1551,7 @@ mod tests {
         };
         for key in [
             "LARP_LOADED_DETILE", "LARP_SDL", "LARP_HDR_PAPER_WHITE", "LARP_HDR_MAX_NITS", "LARP_HDR_REFRESH",
-            "LARP_NO_TEARING", "LARP_RESIZABLE_BAR", "LARP_NO_LETTERBOX", "LARP_PERF_OVERLAY", "LARP_PANEL_SCALE", "LARP_PANEL_KEY", "LARP_COLOR_FILTER", "LARP_OVERLAY_THEME", "LARP_OVERLAY_HUD_SAFE_TOP", "LARP_DLSS_PRESET", "LARP_RR_PRESET",
+            "LARP_NO_TEARING", "LARP_RESIZABLE_BAR", "LARP_NO_LETTERBOX", "LARP_ACHIEVEMENTS", "LARP_ACHIEVEMENT_VOLUME", "LARP_PERF_OVERLAY", "LARP_PANEL_SCALE", "LARP_PANEL_KEY", "LARP_COLOR_FILTER", "LARP_OVERLAY_THEME", "LARP_OVERLAY_HUD_SAFE_TOP", "LARP_DLSS_PRESET", "LARP_RR_PRESET",
             "LARP_FG_SPIN_US", "LARP_FG_CAR_FIX", "LARP_FG_EDGE_FIX", "LARP_XESS_FG", "Larp_Input_Script", "LARP_PROMPTS", "LARP_MNK_BINDINGS", "LARP_DS_TRIGGERS",
             "LARP_DS_TRIGGER_STRENGTH", "LARP_DS_TRIGGER_RUMBLE", "LARP_DS_HAPTICS", "LARP_DS_LIGHTBAR",
             "LARP_DS_TOUCHPAD", "LARP_DS_SDL", "LARP_OWNED", "LARP_DSTORAGE_CACHE_GB", "LARP_DSTORAGE_PRIORITY",

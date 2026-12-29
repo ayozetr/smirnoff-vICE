@@ -101,6 +101,10 @@ pub(super) const MANAGED_LARP_ENV_KEYS: &[&str] = &[
     "LARP_RAIN_FIX",
     "LARP_DISCORD",
     "LARP_DISCORD_HIDE",
+    "LARP_ACHIEVEMENTS",
+    "LARP_ACHIEVEMENT_SIZE",
+    "LARP_ACHIEVEMENT_PLACE",
+    "LARP_ACHIEVEMENT_VOLUME",
     "LARP_DS_TRIGGERS",
     "LARP_DS_HAPTICS",
     "LARP_DS_TRIGGER_STRENGTH",
@@ -571,6 +575,27 @@ fn build_for_adapter(
         child.env("LARP_DISCORD_HIDE", hidden.join(","));
     } else {
         child.env_remove("LARP_DISCORD_HIDE");
+    }
+    // Offline achievements: only for play, and only when switched on. Unset,
+    // the game takes the first of each (`config::ACHIEVEMENT_SIZES`...).
+    for key in ["LARP_ACHIEVEMENTS", "LARP_ACHIEVEMENT_SIZE", "LARP_ACHIEVEMENT_PLACE", "LARP_ACHIEVEMENT_VOLUME"] {
+        child.env_remove(key);
+    }
+    if kind == Kind::Play && launch.achievements {
+        child.env("LARP_ACHIEVEMENTS", "1");
+        if launch.achievement_size != config::ACHIEVEMENT_SIZES[0]
+            && config::ACHIEVEMENT_SIZES.contains(&launch.achievement_size.as_str())
+        {
+            child.env("LARP_ACHIEVEMENT_SIZE", &launch.achievement_size);
+        }
+        if launch.achievement_place != config::ACHIEVEMENT_PLACES[0]
+            && config::ACHIEVEMENT_PLACES.contains(&launch.achievement_place.as_str())
+        {
+            child.env("LARP_ACHIEVEMENT_PLACE", &launch.achievement_place);
+        }
+        if let Some(volume) = config::achievement_volume(&launch.achievement_volume).filter(|&volume| volume != 50) {
+            child.env("LARP_ACHIEVEMENT_VOLUME", volume.to_string());
+        }
     }
     // DualSense: left unset when on, so they turn on only while a PlayStation
     // pad is connected (`1` would force the PS5 rumble curve on Xbox pads too).

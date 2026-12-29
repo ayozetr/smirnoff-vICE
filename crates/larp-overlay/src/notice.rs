@@ -1,5 +1,5 @@
-//! What shows at the top of the picture: a warning, the limiter bar and the
-//! shaders' progress.
+//! What shows at the top of the picture: a warning, the limiter bar, the
+//! shaders' progress and an achievement just earned.
 
 use crate::canvas::{Canvas, Picture, SLANT};
 use crate::geometry::{Point, Rect, Size};
@@ -15,6 +15,10 @@ pub enum Notice {
     Limiter(Limiter),
     /// Work before or during play, with a bar while its length is known.
     Progress { headline: String, detail: Option<String>, done: Option<(u64, u64)>, warning: Option<String> },
+    /// An achievement just earned, or how far one has come: what it is
+    /// called, how it is earned and what it is worth ("20 G", "50 %").
+    /// `rare`: one of the few worth most.
+    Achievement { heading: String, name: String, about: String, worth: String, rare: bool },
 }
 
 impl Notice {
@@ -36,11 +40,15 @@ impl Notice {
         if matches!(self, Self::Warning { .. }) {
             warning_icon(&mut canvas, theme, height);
         }
+        if let Self::Achievement { rare, .. } = self {
+            achievement_icon(&mut canvas, theme, height, *rare);
+        }
         for line in layout.lines {
             let colour = match line.tone {
                 Tone::Normal => theme.fg,
                 Tone::Muted => theme.muted,
                 Tone::Warning => theme.warn,
+                Tone::Accent => theme.accent,
             };
             canvas.text(line.at, &line.text, line.style, colour);
         }
@@ -61,6 +69,7 @@ impl Notice {
             Self::Progress { headline, detail, done, warning } => {
                 progress(headline, detail.as_deref(), *done, warning.as_deref())
             }
+            Self::Achievement { heading, name, about, worth, .. } => achievement(heading, name, about, worth, most),
         }
     }
 }
@@ -70,6 +79,7 @@ enum Tone {
     Normal,
     Muted,
     Warning,
+    Accent,
 }
 
 struct Line {
@@ -112,6 +122,55 @@ fn warning_icon(canvas: &mut Canvas, theme: &Theme, height: f32) {
     canvas.line(&[top, point(2.8, 20.0), point(21.2, 20.0), top], 2.6 * unit, theme.on_warn);
     canvas.line(&[point(12.0, 10.5), point(12.0, 14.5)], 2.6 * unit, theme.on_warn);
     canvas.circle(point(12.0, 17.25), 1.3 * unit, theme.on_warn);
+}
+
+/// A cup on the slanted block, like the warning's sign: the accent colour,
+/// the warning's for the rare ones.
+fn achievement_icon(canvas: &mut Canvas, theme: &Theme, height: f32, rare: bool) {
+    let middle = height / 2.0;
+    let lean = (middle * SLANT).min(10.0);
+    let (block, ink) = if rare { (theme.warn, theme.on_warn) } else { (theme.accent, theme.on_accent) };
+    canvas.polygon(&[
+        Point::new(0.0, 0.0), Point::new(ICON_WIDTH + lean, 0.0),
+        Point::new(ICON_WIDTH - lean, height), Point::new(0.0, height),
+    ], block);
+
+    let unit = 28.0 / 24.0;
+    let point = |x: f32, y: f32| Point::new(ICON_WIDTH / 2.0 + (x - 12.0) * unit, middle + (y - 12.0) * unit);
+    // The bowl, its handles, the stem and the base.
+    canvas.polygon(&[point(6.5, 3.5), point(17.5, 3.5), point(16.8, 9.5), point(14.8, 12.6), point(12.0, 13.6),
+        point(9.2, 12.6), point(7.2, 9.5)], ink);
+    canvas.line(&[point(6.8, 5.6), point(3.8, 5.6), point(4.4, 8.8), point(7.6, 10.6)], 1.8 * unit, ink);
+    canvas.line(&[point(17.2, 5.6), point(20.2, 5.6), point(19.6, 8.8), point(16.4, 10.6)], 1.8 * unit, ink);
+    canvas.polygon(&[point(10.9, 13.2), point(13.1, 13.2), point(13.4, 17.0), point(10.6, 17.0)], ink);
+    canvas.polygon(&[point(7.8, 17.4), point(16.2, 17.4), point(16.2, 20.4), point(7.8, 20.4)], ink);
+}
+
+fn achievement(heading: &str, name: &str, about: &str, worth: &str, most: f32) -> Layout<'static> {
+    const HEADING: TextStyle = TextStyle::new(Face::Bold, 13.0);
+    const NAME: TextStyle = TextStyle::new(Face::Heading, 17.0);
+    const WORTH: TextStyle = TextStyle::new(Face::ItalicBlack, 20.0);
+    const LEFT: f32 = ICON_WIDTH + 15.0;
+    const RIGHT: f32 = 18.0;
+    let mut layout = Layout::default();
+    let worth_width = text::measure(worth, WORTH);
+    let beside = if worth.is_empty() { 0.0 } else { 16.0 + worth_width };
+    let text_width = text::measure(heading, HEADING).max(text::measure(name, NAME)).max(text::measure(about, BODY));
+    let width = (LEFT + text_width + beside + RIGHT).clamp(320.0, 560.0).min(most);
+    let available = (width - RIGHT - beside - LEFT).max(0.0);
+    let lines = if about.is_empty() { Vec::new() } else { text::wrap(about, BODY, available, 2) };
+    layout.line(LEFT, 21.0, text::fit(heading, HEADING, available), HEADING, Tone::Muted);
+    layout.line(LEFT, 42.0, text::fit(name, NAME, available), NAME, Tone::Normal);
+    for (i, line) in lines.iter().enumerate() {
+        layout.line(LEFT, 64.0 + 20.0 * i as f32, line.clone(), BODY, Tone::Muted);
+    }
+    let height = if lines.is_empty() { 62.0 } else { 80.0 + 20.0 * lines.len() as f32 - 6.0 };
+    if !worth.is_empty() {
+        let x = (width - RIGHT - worth_width).max(LEFT);
+        layout.line(x, height / 2.0, text::fit(worth, WORTH, width - RIGHT - x), WORTH, Tone::Accent);
+    }
+    layout.size = Size::new(width, height);
+    layout
 }
 
 fn warning<'a>(headline: &str, detail: &str, keys: &'a [KeyHint], most: f32) -> Layout<'a> {
@@ -253,6 +312,36 @@ mod tests {
             check_picture(&notice, most);
         }
         check_picture(&notice, 1280.0);
+    }
+
+    #[test]
+    fn achievement_names_its_worth_and_wraps_what_it_says() {
+        let notice = |about: &str, rare| Notice::Achievement {
+            heading: "Achievement unlocked".into(),
+            name: "Stunt enthusiasts".into(),
+            about: about.into(),
+            worth: "40 G".into(),
+            rare,
+        };
+        let short = notice("Pull off 250 stunts.", false);
+        let layout = short.layout(1280.0);
+        assert_eq!(layout.lines.len(), 4);
+        assert_eq!(layout.lines[3].text, "40 G");
+        let worth = &layout.lines[3];
+        assert!(worth.at.x + text::measure(&worth.text, worth.style) <= layout.size.width - 17.0);
+        assert!(layout.lines[..3].iter().all(|line| line.at.x + text::measure(&line.text, line.style) < worth.at.x));
+        let long = notice(&"Rob 3 stores in a row with your partner without losing your wanted level. ".repeat(4), true);
+        let wrapped = long.layout(1280.0);
+        assert_eq!(wrapped.lines.len(), 5);
+        assert!(wrapped.size.height > layout.size.height && wrapped.size.width <= 560.0);
+        assert!(wrapped.lines[3].text.ends_with('…'));
+        let quiet = notice("", false).layout(1280.0);
+        assert_eq!((quiet.lines.len(), quiet.size.height), (3, 62.0));
+        for most in [1280.0, 360.0, 200.0] {
+            assert!(long.layout(most).size.width <= most);
+            check_picture(&short, most);
+            check_picture(&long, most);
+        }
     }
 
     #[test]
