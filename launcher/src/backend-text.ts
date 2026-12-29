@@ -68,6 +68,14 @@ const formattedMessages: readonly [RegExp, string][] = [
   [/ Your previous VODKA saves were kept in (.+)\.$/, ' Your previous VODKA saves were kept in {0}.'],
 ]
 
+export function backendDownloadText(source: string): string | undefined {
+  const download = /^Could not download (.+)\. (HTTP error (\d{3})\.|Certificate verification failed\.|Check whether your network filter or antivirus is blocking the secure connection\.|Connection timed out\.|DNS lookup failed\.|Connection failed\.|Network request failed\.)$/.exec(source)
+  if (!download) return
+  const reason = download[3] ? t('HTTP error {0}.', download[3]) : t(download[2])
+  const name = download[1] === 'release metadata' ? t('release metadata') : download[1]
+  return t('Could not download {0}. {1}', name, reason)
+}
+
 export function backendText(source: string): string {
   return brand(backendTextAsIs(source))
 }
@@ -117,11 +125,8 @@ function backendTextAsIs(source: string): string {
   if (source.endsWith(' · AMD Radeon (Experimental)')) {
     return source.replace(/AMD Radeon \(Experimental\)$/, () => t('AMD Radeon (Experimental)'))
   }
-  const download = /^Could not download (.+)\. (HTTP error (\d{3})\.|Certificate verification failed\.|Connection timed out\.|DNS lookup failed\.|Connection failed\.|Network request failed\.)$/.exec(source)
-  if (download) {
-    const reason = download[3] ? t('HTTP error {0}.', download[3]) : t(download[2])
-    return t('Could not download {0}. {1}', download[1], reason)
-  }
+  const download = backendDownloadText(source)
+  if (download) return download
   const missingReport = /^(.+)\. Open the run folder to inspect runner-errors\.log\.$/s.exec(source)
   if (missingReport) {
     const failure = /^VIrage failed \((.+)\)$/.exec(missingReport[1])

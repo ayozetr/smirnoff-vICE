@@ -342,6 +342,9 @@ mod tests {
         ) {
             return;
         }
+        if crate::host::host_or_skip().is_none() {
+            return;
+        }
         crate::cardmem::ask(Some(7 << 30));
         let memory = Box::new([0u8; 256]);
         let owner = super::super::placed_unmap_tests::anchor(memory.as_ptr() as u64);

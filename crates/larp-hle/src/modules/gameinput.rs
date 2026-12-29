@@ -3368,6 +3368,15 @@ fn sdl_allowed(value: Option<&str>) -> bool {
     })
 }
 
+/// Asks early whether every USB and Bluetooth device answers, which SDL's start
+/// depends on. To be called once the mods are loaded: they may bring a
+/// `dinput8.dll` of their own.
+pub fn ask_devices_early() {
+    if sdl_allowed(std::env::var_os("LARP_SDL").as_deref().map(|value| value.to_string_lossy()).as_deref()) {
+        sdl::ask_early();
+    }
+}
+
 // Auto can need the base movie before GameInputCreate. Share the SDL
 // reader (including its first tick and any startup failure) with the hub.
 // Starting the reader alone does not poll keys, advance scripts or send rumble.

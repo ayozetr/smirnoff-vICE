@@ -485,11 +485,9 @@ fn launch_and_setup_resolve_the_same_shader_pack() {
     };
     let bundled = root.join("shader-replace");
     check(&config, &bundled);
+    // Players could not start the game after they deleted an older installation.
     config.paths.shader_replace = root.join("custom");
-    assert!(crate::pcsetup::resolve_shader_replace_dir(&config, root).is_none());
-    for kind in [Kind::Play, Kind::Shaders] {
-        assert!(prepare_command(&config, root, kind).is_err());
-    }
+    check(&config, &bundled);
     fs::create_dir(&config.paths.shader_replace).unwrap();
     check(&config, &config.paths.shader_replace);
     config.paths.shader_replace.clear();
@@ -549,7 +547,7 @@ const MANAGED: &str = "
     WEATHER_FIX RAIN_FIX DISCORD DISCORD_HIDE DS_TRIGGERS DS_HAPTICS DS_TRIGGER_STRENGTH DS_LIGHTBAR MIP_BIAS
     SECONDARY_MIP_BIAS ANISO_16 FULL_REFLECTIONS
     KEPT_MIPS_MB DSTORAGE_CACHE_GB SKIP_INTRO DISPLAY RESOLUTION DISPLAY_MODE HDR HDR_PAPER_WHITE FRAME_RATE FRAME_PACING UPSCALER
-    UPSCALER_SCALE SHARPENING SHARPENER RR RR_RAW FRAME_GENERATION FRAME_GENERATOR REFLEX
+    UPSCALER_SCALE SHARPENING SHARPENER RR RR_RAW FRAME_GENERATION FRAME_GENERATOR REFLEX ANTILAG2
     FRAME_WARP_MAX_DEG TEXTURE_DETAIL DEPTH_OF_FIELD FIRST_PERSON VIGNETTE AIM_VIGNETTE DARK_EDGES
     HEAT_HAZE DRAW_SCALE CROWD_DENSITY TRAFFIC_DENSITY PANEL_SCALE PANEL_KEY COLOR_FILTER";
 

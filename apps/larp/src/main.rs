@@ -468,6 +468,7 @@ fn main() -> Result<()> {
                 mods::start_ultrawide(exe.parent());
                 mods::load_mods();
                 discord::start();
+                larp_hle::modules::gameinput::ask_devices_early();
             }
             run::run(&exe, unimplemented, strict, execute, console, stream_budget, card_budget, &title_args)
         }

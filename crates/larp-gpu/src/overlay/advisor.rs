@@ -639,11 +639,13 @@ impl Diagnosis {
             }
             Self::CpuBound { busy, frame_generation, upscaling } => {
                 let tip = if frame_generation {
-                    "Close background apps. Lower graphics won't help"
+                    // On 6 cores, 70 % draw distance with half the people and
+                    // traffic made 74 instead of about 60 FPS.
+                    "Lower draw distance and traffic. Close background apps"
                 } else if !upscaling {
                     "Turn on upscaling, then frame generation"
                 } else {
-                    "Turn on frame generation. Lower graphics won't help"
+                    "Turn on frame generation or lower draw distance and traffic"
                 };
                 ("CPU is the limit".into(), Some(format!("GPU {busy:.0}% busy")), tip)
             }
@@ -1403,7 +1405,7 @@ mod tests {
         );
         assert!(diagnose(&cpu).limiter().unwrap().tip.unwrap().contains("Turn on frame generation"));
         let cpu_fg = AdvisorSample { gpu_busy: Some(54.0), ..s };
-        assert!(diagnose(&cpu_fg).limiter().unwrap().tip.unwrap().contains("Close background apps"));
+        assert!(diagnose(&cpu_fg).limiter().unwrap().tip.unwrap().contains("Lower draw distance"));
         let capped = AdvisorSample { cap: Some(60), fps: Some(59.4), gpu_busy: Some(40.0), ..s };
         assert_eq!(diagnose(&capped), Diagnosis::FrameCap { cap: 60 });
         let under_cap = AdvisorSample { cap: Some(60), fps: Some(50.0), ..s };

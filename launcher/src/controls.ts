@@ -1199,6 +1199,13 @@ export function outputSize(profile: string, resolution: string, display?: Displa
   return largest ?? '1280x720'
 }
 
+/** 621.47 for the Windows version 32.0.16.2147 (the launcher adds " (NVIDIA 621.47)"), or 0.
+ * Linux reports "NVIDIA 620.85.02", which has its own numbers and gives 0. */
+export function nvidiaDriver(version?: string): number {
+  const digits = /^\d+\.\d+\.(\d+)\.(\d+)(?: \(NVIDIA [\d.]+\))?$/.exec(version ?? '')
+  return digits ? Number((digits[1] + digits[2].padStart(4, '0')).slice(-5)) / 100 : 0
+}
+
 export function fitBadges(key: string, launch: LaunchOptions, display?: Display): string[] {
   switch (key) {
     case 'ray_reconstruction':

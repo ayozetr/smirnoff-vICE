@@ -22,6 +22,7 @@ mod runtimes;
 mod save_import;
 mod settings;
 mod shortcut;
+mod transfer;
 mod updater;
 mod window_state;
 
@@ -1250,7 +1251,7 @@ async fn start_benchmark(
         let cancel = state.benchmark.reset();
         state.benchmark.active.store(true, Ordering::Release);
         let _active = ActiveBenchmark(&state.benchmark);
-        reply(benchmark::run(&state.base, &config, &request, &cancel))
+        reply(benchmark::run(&state.base, &config, &request, &state.benchmark, &cancel))
     })
     .await
     .map_err(|error| error.to_string())?

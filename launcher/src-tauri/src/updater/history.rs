@@ -20,15 +20,18 @@ fn rollback_version(tag: &str) -> Result<SemVer> {
     Ok(version)
 }
 
-pub(super) fn response_text(response: reqwest::blocking::Response, limit: u64) -> Result<String> {
+pub(super) fn response_text(response: Response, limit: u64, name: &str) -> Result<String> {
     ensure!(allowed_response_url(response.url()), "Unexpected release host");
-    let mut text = String::new();
-    response.take(limit + 1).read_to_string(&mut text)?;
+    let mut bytes = Vec::new();
+    response
+        .take(limit + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|error| download_error(name, &error))?;
     ensure!(
-        text.len() as u64 <= limit,
+        bytes.len() as u64 <= limit,
         "Release response exceeds size limit"
     );
-    Ok(text)
+    String::from_utf8(bytes).context("Response body is not valid UTF-8")
 }
 
 fn fetch<T: DeserializeOwned>(source: Source, suffix: &str) -> Result<T> {
@@ -37,17 +40,10 @@ fn fetch<T: DeserializeOwned>(source: Source, suffix: &str) -> Result<T> {
         .get(format!("{}{suffix}", source.api()))
         .header("Accept", "application/vnd.github+json")
         .header("X-GitHub-Api-Version", "2022-11-28");
-    let name = source.name();
-    let response = request
-        .send()
-        .with_context(|| format!("Checking {name} for releases"))?;
-    ensure!(
-        response.status().is_success(),
-        "{name} returned HTTP {}",
-        response.status()
-    );
-    serde_json::from_str(&response_text(response, 8 * 1024 * 1024)?)
-        .with_context(|| format!("Parsing {name} release metadata"))
+    let name = "release metadata";
+    let response = download_response(request.send(), name)?;
+    serde_json::from_str(&response_text(response, 8 * 1024 * 1024, name)?)
+        .with_context(|| format!("Parsing {} release metadata", source.name()))
 }
 
 fn info(source: Source, release: GitHubRelease, requested: Option<&str>) -> Result<UpdateInfo> {

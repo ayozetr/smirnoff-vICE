@@ -1,4 +1,4 @@
-import { backendText } from './backend-text'
+import { backendDownloadText, backendText } from './backend-text'
 import { icons } from './controls'
 import { closeDropdown, dropdownTarget, syncDropdowns } from './dropdown'
 import { setNotice } from './feedback'
@@ -294,8 +294,10 @@ async function showPreviousVersions(): Promise<void> {
         void installUpdate('v' + version)
       }
     }
-  } catch {
-    status.textContent = t('Could not load previous versions. Check your connection and try again.')
+  } catch (error) {
+    if (!dialog.open) return
+    status.textContent = backendDownloadText(String(error))
+      ?? t('Could not load previous versions. Check your connection and try again.')
   }
 }
 

@@ -69,7 +69,7 @@ pub(crate) fn native_rt_requested() -> bool {
         // Under Wine nvapi64.dll is DXVK-NVAPI over vkd3d-proton, not NVIDIA's
         // driver: off there unless LARP_RT_NVAPI_NATIVE=1 asks for it (the
         // self-test still decides). On Windows on by default.
-        let wine = crate::host::on_wine();
+        let wine = crate::vendor::runs_under_wine();
         let on = asked.unwrap_or(!wine);
         tracing::info!(on, wine, "host ray tracing: native NVAPI op98 triangle-vertex fetch (LARP_RT_NVAPI_NATIVE)");
         on
@@ -95,7 +95,7 @@ fn core() -> Option<&'static NvCore> {
         // `GetProcAddress` with a NUL-terminated ASCII literal.
         unsafe {
             // As for Reflex: under Wine a local DXVK-NVAPI may sit beside the program.
-            let flags = if crate::host::on_wine() { LOAD_LIBRARY_FLAGS(0) } else { LOAD_LIBRARY_SEARCH_SYSTEM32 };
+            let flags = if crate::vendor::runs_under_wine() { LOAD_LIBRARY_FLAGS(0) } else { LOAD_LIBRARY_SEARCH_SYSTEM32 };
             let dll = LoadLibraryExW(w!("nvapi64.dll"), None, flags).ok()?;
             let qi_raw = GetProcAddress(dll, PCSTR::from_raw(c"nvapi_QueryInterface".as_ptr().cast()))?;
             let query_interface =

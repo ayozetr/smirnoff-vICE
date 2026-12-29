@@ -287,7 +287,9 @@ fn wanted() -> bool {
 /// is running now (`running().is_some()`), so Anti-Lag yields exactly while
 /// a generated frame is pacing the queue.
 fn fg_enabled() -> bool {
-    crate::dlssfg::generated_each() != 0 || crate::dlssfg::running().is_some()
+    crate::dlssfg::generated_each() != 0
+        || crate::dlssfg::running().is_some()
+        || crate::xefg::reserves_latency()
 }
 
 /// The driver's interface, or why there is none; looked for at the first

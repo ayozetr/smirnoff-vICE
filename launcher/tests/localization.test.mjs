@@ -4,7 +4,7 @@ import { registerHooks } from 'node:module'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
-import { launcherScript, modules, statements } from './launcher-source.mjs'
+import { desktopSettings, launcherScript, modules, statements } from './launcher-source.mjs'
 import {
   upscalingTabFields, titleSwitchOff, decorationResolution,
   launchFields, pathFields, dualsenseFields, advancedEngineFields, friendlyDescriptions, allowsNative, defaultUpscalerMode, renderDimensions, segmentedTitleControls,
@@ -24,7 +24,7 @@ registerHooks({
   },
 })
 const { groups } = await import('../src/pages/settings/sections.ts')
-const { backendText } = await import('../src/backend-text.ts')
+const { backendDownloadText, backendText } = await import('../src/backend-text.ts')
 const { esc, renderChoices, renderSwitch } = await import('../src/ui.ts')
 const read = file => readFileSync(new URL(file, import.meta.url), 'utf8')
 const languages = LAUNCHER_LANGUAGES.map(([code]) => code).filter(code => !['en', 'auto'].includes(code))
@@ -50,9 +50,9 @@ test('Card wait, timeout and NVIDIA driver notices use the translated Play card 
     ['At one point the game waited 20 seconds or longer for the graphics card.', 'Review the PC checks in System.', 'Try one session with the Series S profile.'],
     ['The game may have timed out waiting for a frame or shader compilation.', 'Try Play again to reuse completed shaders.', 'Close memory-intensive apps.'],
     [
-      'The game crashed inside the NVIDIA driver. This address matches a fault in the background shader compiler in driver 621.47.',
-      'Try another NVIDIA driver version.',
-      'Turning off frame generation may make this crash less likely.',
+      'The game crashed inside the NVIDIA driver. This address matches a known fault in the background shader compiler of the 621 drivers.',
+      'Install NVIDIA driver 617.42. In our reports, this crash is much rarer with it.',
+      'Choose 2x or turn off frame generation. In our reports, this crash is more common with 3x and 4x.',
     ],
   ]
   for (const lang of languages) {
@@ -273,7 +273,7 @@ test('Windows display language, regional aliases and manual overrides', async ()
 
 test('Vietnamese covers the native descriptions used when the launcher has no shorter copy', async () => {
   const vi = (await import('../src/locales/vi.ts')).default
-  const settings = read('../../crates/larp-game/src/settings.rs')
+  const settings = desktopSettings(read('../../crates/larp-game/src/settings.rs'))
   const descriptions = new Set()
   for (const [, literal] of settings.matchAll(/(?:about: |untested\("[^"]+", "[^"]+", )("(?:[^"\\]|\\.)*")/g)) {
     descriptions.add(JSON.parse(literal))
@@ -895,7 +895,7 @@ function requiredMessages() {
     }
     scan(root)
   }
-  for (const match of settings.matchAll(/(?:label: |untested\("[^"]+", )"([^"]+)"/g)) required.add(match[1])
+  for (const match of desktopSettings(settings).matchAll(/(?:label: |untested\("[^"]+", )"([^"]+)"/g)) required.add(match[1])
   for (const match of read('../src-tauri/src/runtimes.rs').matchAll(/detail: "([^"]+)"/g)) required.add(match[1])
   // Native diagnostics and status messages that reach the UI without a frontend literal.
   const rules = read('../src-tauri/src/process/crash.rs').split('#[cfg(test)]')[0]
@@ -1472,6 +1472,28 @@ test('catalogs cover launcher controls, messages and runtime descriptions', asyn
   }
 })
 
+test('secure download failures give actionable guidance in all 15 languages', async () => {
+  const reason = 'Check whether your network filter or antivirus is blocking the secure connection.'
+  const locales = ['en', ...languages]
+  assert.equal(locales.length, 15)
+  for (const code of locales) {
+    await setLanguage(code, null)
+    const localized = t(reason)
+    if (code !== 'en') {
+      assert.notEqual(localized, reason, code)
+      assert.notEqual(t('release metadata'), 'release metadata', code)
+    }
+    for (const name of ['SDL3 3.4.20', 'SHA256SUMS.txt', 'svice-win64.zip', 'release metadata']) {
+      const source = 'Could not download ' + name + '. ' + reason
+      const message = backendText(source)
+      assert.equal(message, t('Could not download {0}. {1}', t(name), localized), code)
+      assert.equal(backendDownloadText(source), message, code)
+      assert.doesNotMatch(message, /\u2014|https?:\/\/|InvalidContentType/i, code)
+    }
+  }
+  await setLanguage('en', null)
+})
+
 test('PC Setup guides and reviewed-change details are translated in every catalog', async () => {
   // Guide steps reach tx() through a lookup table, so the literal scan above cannot see them.
   const file = ts.createSourceFile('setup-review.ts', read('../src/pages/setup-review.ts'), ts.ScriptTarget.Latest, true)
@@ -1630,16 +1652,15 @@ test('Play: the first shader scan line is not shown as raw tool output', async (
 })
 
 test('Updater: a failed download is not shown as a download in progress', async () => {
-  // main.rs formats the context chain as "outer: cause" in its IPC reply.
-  const contexts = [...read('../src-tauri/src/updater.rs').matchAll(/\.context\("(Downloading [^"]+)"\)/g)].map(match => match[1])
-  assert.ok(contexts.includes('Downloading SHA256SUMS.txt') && contexts.includes('Downloading svice-win64.zip'))
-  const cause = 'error sending request for url (https://example.invalid/file)'
   for (const code of languages) {
     await setLanguage(code, null)
-    for (const context of contexts) {
-      const message = context + ': ' + cause
-      assert.equal(backendText(message), message, code)
-      assert.equal(backendText(context), t('Downloading {0}', context.slice('Downloading '.length)), code)
+    for (const name of ['SHA256SUMS.txt', 'svice-win64.zip']) {
+      const progress = 'Downloading ' + name
+      const legacyError = progress + ': error sending request'
+      assert.equal(backendText(legacyError), legacyError, code)
+      assert.equal(backendText(progress), t('Downloading {0}', name), code)
+      assert.equal(backendText('Could not download ' + name + '. HTTP error 503.'),
+        t('Could not download {0}. {1}', name, t('HTTP error {0}.', '503')), code)
     }
   }
 })

@@ -6,7 +6,7 @@ import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import { settingCopy } from '../src/pages/settings/copy.ts'
 import * as controls from '../src/controls.ts'
-import { launcherScript, statements } from './launcher-source.mjs'
+import { desktopSettings, launcherScript, statements } from './launcher-source.mjs'
 import {
   allRemapFields, autoPadLayoutControl, controllerGroups, dualsenseFields, edgeFields, flyingNote, friendlyDescriptions,
   launchFields, padActionOf, padActions, padKey, pathFields, percentageKeys, percentageSlider, remapFieldsOf,
@@ -29,8 +29,9 @@ const rust = path => readFileSync(new URL(path, import.meta.url), 'utf8')
 const bindings = rust('../src-tauri/src/bindings.rs')
 const title = rust('../../crates/larp-game/src/settings.rs')
 const singles = JSON.parse(bindings.match(/const SINGLE_KEY_ACTIONS:[^=]+= &(\[[^;]+\]);/)[1].replace(/,\s*\]/, ']'))
-const regular = [...title.matchAll(/key: "([^"]+)"[\s\S]*?target: ([^,\n]+)[\s\S]*?when: When::(\w+)/g)]
-const raw = [...title.matchAll(/untested\("([^"]+)".*When::(\w+)/g)]
+const catalog = desktopSettings(title)
+const regular = [...catalog.matchAll(/key: "([^"]+)"[\s\S]*?target: ([^,\n]+)[\s\S]*?when: When::(\w+)/g)]
+const raw = [...catalog.matchAll(/untested\("([^"]+)".*When::(\w+)/g)]
 const definitions = [
   ...regular.map(([, key]) => ({ key, advanced: false })),
   ...raw.map(([, key]) => ({ key, advanced: true })),
@@ -139,6 +140,11 @@ test('the search box advertises all three shortcuts', () => {
     profileLabel: String, renderProfileControls: () => '' }
   runHandlers(s, 'renderSettings')
   assert.match(s.renderSettings(), /id="setting-search"[^>]*aria-keyshortcuts="\/ Control\+k Control\+f"/)
+})
+
+test('desktop coverage includes every declared setting and leaves F10-only controls in the game', () => {
+  assert.equal(regular.length, [...catalog.matchAll(/\bSetting\s*\{/g)].length)
+  assert.throws(() => desktopSettings('pub const MENU_SETTINGS: &[Setting] = &[MENU_SCALE];'))
 })
 
 test('each editable launcher, title, path and binding setting has exactly one section', () => {
@@ -974,4 +980,12 @@ test('only zero keyboard gas rise displays Off', () => {
   for (const ms of [1, 100, 150, 300, 400]) assert.equal(nearestGasRamp(ms), '300')
   assert.equal(nearestGasRamp(401), '500')
   assert.equal(nearestGasRamp(5000), '1500')
+})
+
+test('the NVIDIA driver number is read from the Windows version only', () => {
+  const { nvidiaDriver } = controls
+  assert.deepEqual(['32.0.16.2147', '32.0.16.2147 (NVIDIA 621.47)', '32.0.16.1742 (NVIDIA 617.42)', '32.0.15.9649', undefined]
+    .map(v => nvidiaDriver(v)), [621.47, 621.47, 617.42, 596.49, 0])
+  // Linux numbers its releases apart: 620.85.02 is not a 621 driver of Windows.
+  for (const linux of ['NVIDIA 620.85.02', 'NVIDIA 621.10.01', '620.85.02']) assert.equal(nvidiaDriver(linux), 0, linux)
 })

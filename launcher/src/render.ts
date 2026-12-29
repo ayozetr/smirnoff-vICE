@@ -1,6 +1,6 @@
 import { closeDropdown, dropdownTarget, syncDropdowns } from './dropdown'
 import { backendText } from './backend-text'
-import {
+import { nvidiaDriver,
   allowsNative,
   automaticSwitchOptions,
   decorationResolution,
@@ -123,6 +123,10 @@ function compactGpuName(gpu: string | null | undefined): string {
 
 function isNvidiaGpu(): boolean {
   return vendor(state.hardware) === 'nvidia'
+}
+
+function isAmdGpu(): boolean {
+  return vendor(state.hardware) === 'amd'
 }
 
 // Keep workstation models and suffixes in sync with dlss/nr/runtime.rs.
@@ -324,6 +328,11 @@ function getFieldDimState(key: string): { disabled: boolean; offHint?: string } 
   const fgOff = fg === 'default' || fg === 'off'
   const gen = settingValue('frame_generator')
 
+  if (key === 'antilag2') {
+    // A stale preference must always be switchable off.
+    if (settingValue('antilag2') === 'on') return { disabled: false }
+    if (!isAmdGpu()) return { disabled: true, offHint: t('AMD Anti-Lag 2 requires an AMD graphics card.') }
+  }
   if (key === 'frame_warp' || key === 'frame_warp_reach') {
     // A saved conflict can be switched off, but its reach cannot be adjusted.
     const enabled = settingValue('frame_warp') === 'on'
@@ -389,6 +398,12 @@ function getFieldDimState(key: string): { disabled: boolean; offHint?: string } 
     if (sharp === 'off') {
       return { disabled: true, offHint: t('Only when Upscaler Sharpening is on.') }
     }
+  }
+  // Of 954 PCs with a 621 driver and a crash report, 340 had one inside that driver. With 617 it was 5 of 75.
+  // Windows only: the fault is in nvwgf2umx.dll, and the Linux driver numbers its releases apart (620.x there).
+  if (key === 'frame_generation' && !state.config.linux && !fgOff && isNvidiaGpu() && (gen === 'dlss' || gen === 'default')) {
+    const driver = nvidiaDriver(state.hardware?.driverVersion)
+    if (driver >= 621) return { disabled: false, offHint: t('With driver {0}, the game often crashes while DLSS frame generation is on. In our crash reports, 617.42 crashes much less often.', driver.toFixed(2)) }
   }
   if (key === 'frame_generator') {
     if (fgOff) return { disabled: true, offHint: t('Turn on Frame Generation above to choose DLSS, FSR, or XeSS.') }

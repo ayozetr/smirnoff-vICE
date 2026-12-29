@@ -75,6 +75,7 @@ async function setMod(change: ModChange, enabled: boolean): Promise<void> {
       break
     case 'plugin':
     case 'script':
+    case 'package':
       await invoke('toggle_vise_item', { config: state.config, kind: change.kind, name: change.name, enabled })
   }
 }

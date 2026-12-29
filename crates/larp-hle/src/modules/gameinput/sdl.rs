@@ -26,11 +26,14 @@
 use std::ffi::{CStr, c_char, c_int, c_void};
 use std::os::windows::ffi::OsStrExt;
 use std::path::PathBuf;
-use std::sync::mpsc::{RecvTimeoutError, SyncSender};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
+use windows_sys::Win32::System::Com::{
+    CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoCreateInstance, CoInitializeEx, CoUninitialize,
+};
+use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress, LoadLibraryW};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     DispatchMessageW, MSG, PM_REMOVE, PeekMessageW, TranslateMessage,
 };
@@ -48,6 +51,9 @@ const TICK: Duration = Duration::from_millis(1);
 const IDLE_TICK: Duration = Duration::from_millis(16);
 /// How long the hub's start waits for SDL to start before it gives up on it.
 const START_WAIT: Duration = Duration::from_secs(10);
+/// How long DirectInput may take to list the devices ([`directinput`]). It takes
+/// well under a second, unless a device does not answer: then it never ends.
+const DIRECTINPUT_WAIT: Duration = Duration::from_secs(4);
 /// SDL runs a rumble for a duration; the title, as XInput, sets a speed
 /// that holds until the next. A speed is sent for this long and sent again
 /// after [`RUMBLE_RESEND`] (SDL then only moves its end), so it holds until
@@ -97,6 +103,12 @@ const HINTS: [(&CStr, &CStr); 3] = [
     // focus is the layer's to judge (the keyboard's).
     (c"SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", c"1"),
 ];
+
+/// Keeps SDL from DirectInput, set when a device does not answer it. SDL holds
+/// its joystick lock while it starts, so a mod that asks SDL for the pads on the
+/// title's thread (NativeQuit does) would wait for ever as well, until the
+/// title's watchdog ends the game.
+const NO_DIRECTINPUT: (&CStr, &CStr) = (c"SDL_JOYSTICK_DIRECTINPUT", c"0");
 
 /// Hints that keep SDL away from Sony's pads (its HIDAPI drivers and its
 /// gamepad list), so the layer's own HID reader (`playstation.rs`) owns them:
@@ -369,9 +381,110 @@ pub(super) fn start() -> Result<Arc<Shared>, String> {
     }
 }
 
+/// Something asked on a thread of its own, which stays behind if it never ends.
+struct Question {
+    at: Instant,
+    answer: Receiver<()>,
+}
+
+impl Question {
+    fn ask(ask: impl FnOnce() + Send + 'static) -> Self {
+        let (done, answer) = std::sync::mpsc::channel();
+        // Without the thread, `done` is dropped, which counts as an answer.
+        let _ = std::thread::Builder::new().name("gameinput: directinput".into()).spawn(move || {
+            ask();
+            let _ = done.send(());
+        });
+        Self { at: Instant::now(), answer }
+    }
+
+    /// Whether it ended within `wait` of being asked.
+    fn answered(self, wait: Duration) -> bool {
+        let left = wait.saturating_sub(self.at.elapsed());
+        !matches!(self.answer.recv_timeout(left), Err(RecvTimeoutError::Timeout))
+    }
+}
+
+static ASKED: Mutex<Option<Question>> = Mutex::new(None);
+
+/// Asks DirectInput ahead of SDL's start, which then need not wait for it: the
+/// answer takes about as long as SDL's own start.
+pub(super) fn ask_early() {
+    *lock(&ASKED) = Some(ask_directinput());
+}
+
+fn ask_directinput() -> Question {
+    Question::ask(|| {
+        directinput();
+    })
+}
+
+/// Has DirectInput list the game controllers, as SDL does when it starts, and
+/// returns how that went (an `HRESULT`). It talks to every HID device, and
+/// Windows waits without a limit for one that does not answer.
+fn directinput() -> i32 {
+    use windows_sys::core::GUID;
+    const CLSID_DIRECT_INPUT8: GUID = GUID::from_u128(0x25e609e4_b259_11cf_bfc7_444553540000);
+    const IID_IDIRECT_INPUT8W: GUID = GUID::from_u128(0xbf798031_483a_4da2_aa99_5d64ed369700);
+    const VERSION: u32 = 0x0800;
+    const GAME_CONTROLLERS: u32 = 4; // DI8DEVCLASS_GAMECTRL
+    const ATTACHED_ONLY: u32 = 1; // DIEDFL_ATTACHEDONLY
+    /// `IDirectInput8W` as far as it is called here (`dinput.h`).
+    #[repr(C)]
+    struct Methods {
+        query_interface: usize,
+        add_ref: usize,
+        release: unsafe extern "system" fn(*mut c_void) -> u32,
+        create_device: usize,
+        enum_devices: unsafe extern "system" fn(*mut c_void, u32, Listed, *mut c_void, u32) -> i32,
+        get_device_status: usize,
+        run_control_panel: usize,
+        initialize: unsafe extern "system" fn(*mut c_void, *mut c_void, u32) -> i32,
+    }
+    type Listed = unsafe extern "system" fn(*const c_void, *mut c_void) -> i32;
+    unsafe extern "system" fn next(_: *const c_void, _: *mut c_void) -> i32 {
+        1 // DIENUM_CONTINUE
+    }
+    // SAFETY: COM started and ended on this thread, around the one object made
+    // here, which is called through its interface's own table and released once.
+    unsafe {
+        let com = CoInitializeEx(std::ptr::null(), (COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) as u32);
+        let mut object: *mut c_void = std::ptr::null_mut();
+        let mut result = CoCreateInstance(
+            &CLSID_DIRECT_INPUT8,
+            std::ptr::null_mut(),
+            CLSCTX_INPROC_SERVER,
+            &IID_IDIRECT_INPUT8W,
+            &mut object,
+        );
+        if result >= 0 && !object.is_null() {
+            let methods = &**object.cast::<*const Methods>();
+            result = (methods.initialize)(object, GetModuleHandleW(std::ptr::null()), VERSION);
+            if result >= 0 {
+                result = (methods.enum_devices)(object, GAME_CONTROLLERS, next, std::ptr::null_mut(), ATTACHED_ONLY);
+            }
+            (methods.release)(object);
+        }
+        if com >= 0 {
+            CoUninitialize();
+        }
+        result
+    }
+}
+
 /// SDL loaded, its hints set and its gamepads started.
 fn sdl() -> Result<(Api, String), String> {
     let (api, path) = Api::load()?;
+    // Before SDL starts, which cannot be stopped once it waits.
+    let asked = lock(&ASKED).take();
+    let directinput = asked.unwrap_or_else(ask_directinput).answered(DIRECTINPUT_WAIT);
+    if !directinput {
+        tracing::warn!(
+            "host pads: a USB or Bluetooth device does not answer DirectInput: SDL starts without it after {} s. \
+             A controller that only DirectInput knows is missing this time. Restart the PC, or unplug the device",
+            DIRECTINPUT_WAIT.as_secs()
+        );
+    }
     // SAFETY: SDL's functions, called on the one thread that calls SDL, with
     // terminated strings.
     unsafe {
@@ -379,6 +492,9 @@ fn sdl() -> Result<(Api, String), String> {
         (api.set_main_ready)();
         for (name, value) in HINTS {
             (api.set_hint)(name.as_ptr(), value.as_ptr());
+        }
+        if !directinput {
+            (api.set_hint)(NO_DIRECTINPUT.0.as_ptr(), NO_DIRECTINPUT.1.as_ptr());
         }
         if ps_pads_to_hid() {
             for (name, value) in PS_TO_HID_HINTS {
@@ -743,6 +859,74 @@ fn pump() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_device_that_never_answers_is_left_behind() {
+        let (release, held) = std::sync::mpsc::channel::<()>();
+        let start = Instant::now();
+        let stuck = Question::ask(move || {
+            let _ = held.recv();
+        });
+        assert!(!stuck.answered(Duration::from_millis(50)));
+        assert!(start.elapsed() < Duration::from_secs(5));
+        drop(release);
+        assert!(Question::ask(|| ()).answered(Duration::from_secs(30)));
+        // Asked early and answered since: nothing is left to wait for, not even
+        // when the time is over.
+        let early = Question::ask(|| ());
+        std::thread::sleep(Duration::from_millis(200));
+        assert!(early.answered(Duration::from_millis(1)));
+    }
+
+    #[test]
+    #[ignore = "asks the devices of this PC"]
+    fn directinput_lists_the_devices_as_sdl_does() {
+        let start = Instant::now();
+        assert_eq!(directinput(), 0);
+        println!("took {:?}", start.elapsed());
+    }
+
+    /// Run alone, with `LARP_SDL_PATH`: SDL starts, and only without the hint
+    /// does it reach DirectInput.
+    #[test]
+    #[ignore = "needs SDL3.dll, and a process of its own"]
+    fn without_directinput_sdl_starts_and_never_asks_it() {
+        let loaded = || {
+            let name: Vec<u16> = "dinput8.dll\0".encode_utf16().collect();
+            // SAFETY: a terminated name; only asks whether it is loaded.
+            unsafe { !GetModuleHandleW(name.as_ptr()).is_null() }
+        };
+        let (api, _) = Api::load().unwrap();
+        assert!(!loaded());
+        // SAFETY: SDL's functions on one thread, with terminated strings.
+        unsafe {
+            (api.set_main_ready)();
+            (api.set_hint)(NO_DIRECTINPUT.0.as_ptr(), NO_DIRECTINPUT.1.as_ptr());
+            assert!((api.init)(SDL_INIT_GAMEPAD), "{}", api.error());
+            assert!(!loaded(), "SDL reached DirectInput");
+            (api.quit)();
+            (api.set_hint)(NO_DIRECTINPUT.0.as_ptr(), c"1".as_ptr());
+            assert!((api.init)(SDL_INIT_GAMEPAD), "{}", api.error());
+            assert!(loaded(), "the hint is what keeps it away");
+            (api.quit)();
+        }
+    }
+
+    /// Run alone, with `LARP_SDL_PATH`; `ASK_EARLY` is how many ms before SDL's
+    /// start DirectInput was asked.
+    #[test]
+    #[ignore = "needs SDL3.dll, and a process of its own"]
+    fn how_long_sdl_takes_to_start() {
+        if let Some(ms) = std::env::var("ASK_EARLY").ok().and_then(|ms| ms.parse().ok()) {
+            ask_early();
+            std::thread::sleep(Duration::from_millis(ms));
+        }
+        let start = Instant::now();
+        let (api, _) = sdl().unwrap();
+        println!("took {:?}", start.elapsed());
+        // SAFETY: SDL's function on the thread that started it.
+        unsafe { (api.quit)() };
+    }
 
     #[test]
     fn trigger_rumble_does_not_follow_a_reused_slot() {

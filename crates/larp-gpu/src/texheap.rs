@@ -821,7 +821,7 @@ mod tests {
             used: 1295 << 20,
         };
         let block = select_block_size(None, Some(launch));
-        assert_eq!(block, BLOCK);
+        assert_eq!(block, BLOCK_COMPACT);
         assert!(compaction_wanted(1408 << 20, 1033 << 20, block, true));
         assert!(!compaction_wanted_with(1408 << 20, 1033 << 20, BLOCK_STREAMING, true, || false));
         assert!(compaction_wanted_with(1408 << 20, 1033 << 20, BLOCK_STREAMING, true, || true));

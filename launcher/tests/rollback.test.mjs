@@ -22,6 +22,7 @@ function fixture(renderMenu = false) {
     closeDropdown() {}, syncDropdowns() {}, dropdownTarget: field => field,
     modsBusy: false, setupBusy: null, updateRevision: 0, capturingBind: null, regions,
     pathFields: [], cacheEdit: undefined, el: () => null, esc: String, backendText: String,
+    backendDownloadText: () => undefined,
     starting: false, process: undefined, runtimeBusy: false, updateInstalling: false, updateChecking: false,
     config: { paths: { larpExe: core } }, notices, requests, icons: { chevron: '' },
     t: (text, arg) => text.replace('{0}', arg), tx: text => text, formatBytes: String,
@@ -172,6 +173,17 @@ test('failed and empty histories never expose an install action and can be retri
   s.requests[0].reject('offline')
   await failed
   assert.match(s.dialog.status.textContent, /Could not load/)
+  assert.equal(s.dialog.next.hidden, true)
+  s.dialog.cancel.click()
+  const diagnosed = s.showPreviousVersions()
+  const error = 'Could not download release metadata. HTTP error 503.'
+  s.backendDownloadText = source => {
+    assert.equal(source, error)
+    return 'Localized release download error'
+  }
+  s.requests.at(-1).reject(error)
+  await diagnosed
+  assert.equal(s.dialog.status.textContent, 'Localized release download error')
   assert.equal(s.dialog.next.hidden, true)
   s.dialog.cancel.click()
   const empty = await open(s, [])

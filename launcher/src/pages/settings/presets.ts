@@ -79,7 +79,7 @@ export function presetControls(compact: boolean) {
   const recommended = state.hardwarePending ? undefined : recommendedTier()
   const buttons = presets.map(item => {
     const art = compact ? '' : `<canvas width="264" height="264" data-art="${item.id}" aria-hidden="true"></canvas>`
-    const tag = item.id === recommended ? tx('Recommended for 8 GB') : ''
+    const tag = item.id === recommended?.id ? tx(recommended.why) : ''
     const title = tx(item.hint) + (tag && compact ? ' ' + tag : '')
     return `<button type="button" class="${compact ? 'seg-btn' : 'look'}" role="radio" id="graphics-${item.id}"
       data-action="graphics-preset" data-profile="${item.id}" title="${title}" aria-checked="${item === current}"

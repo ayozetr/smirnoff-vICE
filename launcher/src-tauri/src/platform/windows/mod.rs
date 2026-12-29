@@ -25,6 +25,11 @@ pub(crate) use paths::*;
 use crate::config::Config;
 use anyhow::Result;
 use std::path::Path;
+/// See [`checks::recorded_crash`].
+pub(crate) fn recorded_crash() -> Option<(String, u64)> {
+    checks::recorded_crash("svice.exe")
+}
+
 /// Windows logged CPU or RAM hardware errors (WHEA-Logger) in the last day.
 pub(crate) fn recent_hardware_errors() -> bool {
     checks::whea_errors(24).is_some_and(|n| n > 0)

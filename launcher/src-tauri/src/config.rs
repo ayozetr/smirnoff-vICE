@@ -320,8 +320,10 @@ impl SettingsProfile {
     // others, Off is the default of raw reflections, which 0.9.0 lacks.
     pub(crate) fn store_defaults(&mut self) -> bool {
         let before = self.settings.len();
-        self.settings
-            .retain(|key, value| crate::settings::in_profiles(key) && !(key == "raw_reflections" && value == "off"));
+        self.settings.retain(|key, value| {
+            crate::settings::in_profiles(key)
+                && !((key == "raw_reflections" || key == "antilag2") && value == "off")
+        });
         self.settings.len() != before
     }
 }
