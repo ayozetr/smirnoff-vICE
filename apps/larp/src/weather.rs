@@ -277,6 +277,20 @@ impl Default for WatchdogState {
     }
 }
 
+impl WatchdogState {
+    /// Notes the game clock's second of the day; true while it has moved within
+    /// `CLOCK_RUNNING_WINDOW`. Only its movement tells: the title's byte at 0x7F0_28B3 is
+    /// `bCheatHasBeenActivated`, which stays set for the session, and not a paused clock (#108).
+    fn see_clock(&mut self, sec_key: i32, now: Instant) -> bool {
+        if sec_key != self.last_clock_sec_key {
+            self.last_clock_sec_key = sec_key;
+            self.last_clock_adv_at = Some(now);
+        }
+        self.last_clock_adv_at
+            .is_some_and(|t0| now.saturating_duration_since(t0) < CLOCK_RUNNING_WINDOW)
+    }
+}
+
 static WATCHDOG: OnceLock<Mutex<WatchdogState>> = OnceLock::new();
 
 fn watchdog() -> &'static Mutex<WatchdogState> {
@@ -1585,7 +1599,6 @@ extern "system" fn hook_update_dynamic() {
         let now = Instant::now();
         let on_mission = get::<u8>(t.g(g.on_mission_flag));
         let active_presets = get_active_preset_count(t);
-        let clock_paused = get::<u8>(t.g(g.clock_paused_flag));
         let force_type = get::<i32>(t.g(g.force_type_idx));
         let over_type = get::<i32>(t.g(g.over_type_idx));
         let pers_after = get::<u8>(t.g(g.persist_after_over));
@@ -1637,15 +1650,7 @@ extern "system" fn hook_update_dynamic() {
                 .unwrap_or(0.0);
             wd.last_tick_at = Some(now);
 
-            let sec_key = clk.hour * 3600 + clk.minute * 60 + clk.second;
-            if sec_key != wd.last_clock_sec_key {
-                wd.last_clock_sec_key = sec_key;
-                wd.last_clock_adv_at = Some(now);
-            }
-            let clock_running = clock_paused == 0
-                && wd
-                    .last_clock_adv_at
-                    .is_some_and(|t0| now.saturating_duration_since(t0) < CLOCK_RUNNING_WINDOW);
+            let clock_running = wd.see_clock(clk.hour * 3600 + clk.minute * 60 + clk.second, now);
 
             if (wd.prev_on_mission != 0 && on_mission == 0)
                 || (wd.prev_active_presets > 0 && active_presets == 0)
@@ -1969,9 +1974,9 @@ pub fn install(blake3_hex: &str, base: usize) {
 #[cfg(test)]
 mod tests {
     use super::{
-        AT, AtomicUsize, Duration, FREEROAM_TIMEOUT_SEC, HeldType, Hold, HoldWatch, IDLE_SCRIPT_SEC, Instant, KINDS,
+        AT, AtomicUsize, CLOCK_RUNNING_WINDOW, Duration, FREEROAM_TIMEOUT_SEC, HeldType, Hold, HoldWatch, IDLE_SCRIPT_SEC, Instant, KINDS,
         MAX_SUBSEASONS, MAX_WEATHER_TYPES, Note, Ordering, POST_MISSION_GRACE_SEC, POST_SAVE_GRACE_SEC,
-        RuntimeSeasonMap, SET_AGAIN_WINDOW, STANDS_STILL_SEC, STORY_AFTER_MISSION_SEC, STORY_SEC, WeatherLog, held_by,
+        RuntimeSeasonMap, SET_AGAIN_WINDOW, STANDS_STILL_SEC, STORY_AFTER_MISSION_SEC, STORY_SEC, WatchdogState, WeatherLog, held_by,
         fix_enabled, hhmm, install_all_atomic, is_everyday, overtime_will_complete, parse_enabled, record_kind,
         should_fallback_unmapped_handoff, should_preserve_overtime_as_persist, should_reset_overrides_run,
         should_sync_season, watchdog_policy,
@@ -2219,6 +2224,43 @@ mod tests {
             let hold = Hold { blend: Some((3, 4, i)), ..Hold::NONE };
             assert!(!tick(&mut watch, hold, Some(2.0), true));
         }
+    }
+
+    /// #108: a session in which a cheat was used has a clock that moves like any other, and that
+    /// is all the watchdog goes by: the lock is released on time.
+    #[test]
+    fn a_moving_clock_ends_a_lock_also_after_a_cheat() {
+        let start = Instant::now();
+        let mut wd = WatchdogState::default();
+        let mut released_at = None;
+        for sec in 0..=FREEROAM_TIMEOUT_SEC as i32 {
+            let now = start + Duration::from_secs(sec as u64);
+            // Over midnight, where the second of the day goes back to 0.
+            let running = wd.see_clock((86_390 + sec) % 86_400, now);
+            assert!(running, "the clock moved at {sec} s");
+            wd.hold.see(lock(5), now);
+            if wd.hold.outlasted(Some(FREEROAM_TIMEOUT_SEC), running, 1.0) {
+                released_at = Some(sec + 1);
+                break;
+            }
+        }
+        assert_eq!(released_at, Some(FREEROAM_TIMEOUT_SEC as i32));
+    }
+
+    #[test]
+    fn a_clock_that_stands_still_is_paused_until_it_moves() {
+        let start = Instant::now();
+        let mut wd = WatchdogState::default();
+        assert!(wd.see_clock(100, start));
+        assert!(wd.see_clock(100, start + CLOCK_RUNNING_WINDOW - Duration::from_millis(1)));
+        wd.hold.see(lock(5), start);
+        for sec in 0..600 {
+            let running = wd.see_clock(100, start + CLOCK_RUNNING_WINDOW + Duration::from_secs(sec));
+            assert!(!running);
+            assert!(!wd.hold.outlasted(Some(1.0), running, 1.0), "a paused clock does not count");
+        }
+        let running = wd.see_clock(101, start + CLOCK_RUNNING_WINDOW + Duration::from_secs(600));
+        assert!(running && wd.hold.outlasted(Some(1.0), running, 1.0));
     }
 
     #[test]
