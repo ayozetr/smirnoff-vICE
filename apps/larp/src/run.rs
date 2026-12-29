@@ -218,7 +218,9 @@ pub fn run(
         show(name, dll.bind_imports(&with_dlls, policy)?);
     }
     let exe_name = exe.file_name().unwrap_or_default().to_string_lossy();
-    show(&exe_name, image.bind_imports(&with_dlls, policy)?);
+    // A film's planes begin broadcast black, not green (LARP_FILM_BLACK=0 leaves them).
+    let black_movies = larp_hle::modules::film_black::BlackMovies { inner: &with_dlls };
+    show(&exe_name, image.bind_imports(&black_movies, policy)?);
     if !execute {
         println!("not executing (pass --execute to start the title)");
         return Ok(());

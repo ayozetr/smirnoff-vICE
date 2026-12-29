@@ -521,6 +521,7 @@ const RUNTIME_ONLY: &[&str] = &[
     // Bink movie skipping changes nothing about pipeline descriptions.
     "LARP_SKIP_INTRO",
     "LARP_SKIP_BINK",
+    "LARP_FILM_BLACK",
     // Read at run time only, never by the translator or a host description:
     // the Streamline swap chain's buffer count (`streamline`), whether helper
     // lists join the submission's batch (`host`), whether a dispatch tracing
