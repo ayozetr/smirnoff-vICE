@@ -541,11 +541,12 @@ RWTexture2D<float4> g_dst : register(u0);
 float4 at(int2 p) {
     int2 q = clamp(p, int2(0, 0), int2((int)g_src_width - 1, (int)g_src_height - 1));
     float4 c = g_src.Load(int3(q, 0));
-    // A NaN or infinity stays out of the picture.
+    // A NaN or infinity stays out of the picture. (An infinity held to 65000
+    // would be a number like any other, and the title's bloom spreads it.)
     return float4(
-        (c.r > 0.0) ? min(c.r, 65000.0) : 0.0,
-        (c.g > 0.0) ? min(c.g, 65000.0) : 0.0,
-        (c.b > 0.0) ? min(c.b, 65000.0) : 0.0,
+        (c.r > 0.0 && isfinite(c.r)) ? min(c.r, 65000.0) : 0.0,
+        (c.g > 0.0 && isfinite(c.g)) ? min(c.g, 65000.0) : 0.0,
+        (c.b > 0.0 && isfinite(c.b)) ? min(c.b, 65000.0) : 0.0,
         saturate(c.a));
 }
 
@@ -1152,6 +1153,15 @@ mod tests {
             .unwrap_or_else(|e| panic!("plain upscale failed to compile: {e}"));
         assert!(bytecode.len() > 64);
         assert_eq!(CONSTANTS, 4, "the plain upscale passes four u32 constants");
+    }
+
+    /// +Inf held to 65000 is a finite texel the title's bloom spreads as a white wash.
+    #[test]
+    fn the_plain_upscale_turns_no_infinity_into_light() {
+        for channel in ["r", "g", "b"] {
+            let guard = format!("(c.{channel} > 0.0 && isfinite(c.{channel})) ? min(c.{channel}, 65000.0) : 0.0");
+            assert!(UPSCALE_SOURCE.contains(&guard), "{channel}");
+        }
     }
 
     #[test]
