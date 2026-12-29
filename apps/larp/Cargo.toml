@@ -30,6 +30,10 @@ larp-tracy.workspace = true
 larp-ultrawide.workspace = true
 tracing.workspace = true
 
+[dev-dependencies]
+# The weather tests stage the title's code in memory of their own.
+windows-sys = { workspace = true, features = ["Win32_System_Memory"] }
+
 [build-dependencies]
 # The Windows version resource (Properties > Details) of svice.exe.
 winresource = { version = "0.1.34", default-features = false }
