@@ -1,5 +1,34 @@
 # Changelog
 
+## Unreleased
+
+The fixes Vodka Continued gathered from 1.1.2 to 1.1.4 for the renderer this project uses, and Classic fixes from Tequila up to v0.8.2. Their new native renderer, path tracing and multiplayer are left out.
+
+**Upgrade.** The first start is a cold one, once: on Linux because `VKD3D_CONFIG` changes, and on Windows with NVIDIA because the ray tracing shaders change (see below).
+
+### From Vodka Continued
+- A crash about 12 seconds after the start: the game now waits for frame pools that are not set up yet, and a missing script list answers 0 (by Sanjxz, from Darner by trustno1-coder). `LARP_SCRIPT_GUARD=0` turns the list guard off.
+- A crash in dense traffic when a draw record pool runs full: the pool is larger and an empty take returns nothing instead of stopping the game. `LARP_RECORD_POOL=0` and `LARP_POOL_FULL_GUARD=0` turn them off. If its code is not as expected, the game starts without it.
+- DLSS frame generation: presenting, its options and its state no longer overlap, and empty picture sizes are no longer passed on (by Sanjxz).
+- Shaders the start left out for want of memory are loaded in the background once the world runs (`LARP_PRELOAD_LATER=0` turns this off).
+- Ray tracing on NVIDIA can read triangle corners from the driver's own structures, which saves video memory, after a short test at the start. On by default on Windows; off under Proton unless `LARP_RT_NVAPI_NATIVE=1`.
+- Video memory: tighter texture blocks, textures nobody uses are lowered sooner when the card is short, and freed memory is given back faster (by Sinkleberg).
+- Logs no longer contain the user name from folder paths, and slow frames are summed up: up to three in five seconds, freezes of 300 ms or more always (`LARP_HITCH_MS` writes each again).
+- The mouse cursor shows on the weapon wheel (idea and boxes from PengVIn by joshdude), and a DualSense over Bluetooth rumbles again when its haptics are silent.
+- Optional, off by default: stereo sound through Windows' normal output for equalizers (`LARP_STEREO_AUDIO=1`, by S3RAPH-1M), and a limit for the driver's shader compiler threads (`LARP_DRIVER_CORES`).
+- Switches that are on by default now also take `false` and `no` to turn them off.
+- About fifty small savings in processor time (by Ibn_razzi and Sinkleberg).
+- Launcher: AMD Anti-Lag 2 under Input delay, VISE packages listed with a switch each, a Max Quality preset, MFG-Unlocker 1.8.1, advice when the processor is the limit, presets that say what they remove and no longer turn frame generation on.
+- Launcher, crash cards: a crash inside a mod names the file, a USB or Bluetooth device that does not answer is recognised, NVIDIA's 621 drivers are named after a DLSS frame generation crash on Windows (617.42 is advised), and `0xC0000409` is located from Windows' own log.
+- Launcher: a blocked update download says why, a remembered folder that is gone no longer stops the start, Linux reports ask for the Proton and vkd3d-proton versions, and the mods that loaded or failed are counted once per game.
+
+### From Tequila
+- Linux: `no_descriptor_heap` is added to the default `VKD3D_CONFIG`. On NVIDIA, vkd3d-proton's descriptor heap path made saved pipelines compile again on warm starts (by Taylor Beeston). A `VKD3D_CONFIG` of your own is used as it is.
+- Weather (with `LARP_WEATHER_FIX=1`): a used cheat no longer stops the stuck-weather check, and the weather fades back to the schedule over two minutes (`LARP_WEATHER_SMOOTH=0` turns the fade off).
+- `LARP_WEATHER=varied` shows every weather in turn, without the weather fix (from Darner).
+- Films begin black instead of green (`LARP_FILM_BLACK=0` turns this off).
+- DLSS: the plain upscale used when Ray Reconstruction misses a frame no longer turns an infinite value into a bright spot.
+
 ## 1.3.0 - VODKA v0.9.2 base
 
 smirnoff-vICE now builds on VODKA v0.9.2, with the fixes Vodka Continued gathered after it and a few from Tequila. Our own changes stay on top.
