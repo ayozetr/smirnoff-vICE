@@ -128,7 +128,7 @@ pub(crate) fn recover(fault: &EXCEPTION_RECORD, ctx: &mut CONTEXT) -> bool {
     if base == 0 {
         return false;
     }
-    recover_for(base, fault, ctx) || (base != list_base && recover_list(base, fault, ctx))
+    recover_for(base, fault, ctx)
 }
 
 /// Answers `0` for an entry of a missing (null) list, in the entry's place on
@@ -348,6 +348,11 @@ mod tests {
         image.bytes_mut()[gap] ^= 1;
         assert_eq!(ctx.Rip as usize, base + LIST_RVA);
 
+        // When LIST_BASE is 0 (LARP_SCRIPT_GUARD=0), TITLE_BASE must not re-enable the script-list guard.
+        LIST_BASE.store(0, Ordering::Relaxed);
+        TITLE_BASE.store(base, Ordering::Relaxed);
+        assert!(!recover(&fault, &mut ctx));
+        TITLE_BASE.store(0, Ordering::Relaxed);
         assert!(enable_script_list_guard(TITLE_HASH, base));
         assert!(recover(&fault, &mut ctx));
         assert!(!enable_script_list_guard(TITLE_HASH, 0));
