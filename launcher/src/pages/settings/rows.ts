@@ -100,7 +100,7 @@ function fields(keys: string[], filtering = false): string {
     // The launcher never sets the light details for a Linux runner.
     if (key === 'gpuCrashAuto' && state.boot?.platform?.profile === false) return ''
     if (!filtering) {
-      if (hdrSliderFields.includes(key) && settingValue('hdr') !== 'on') return ''
+      if (hdrSliderFields.includes(key) && !['on', 'renodx'].includes(settingValue('hdr'))) return ''
       if (key === 'panel_scale' && ['default', 'off'].includes(settingValue('perf_overlay'))) return ''
       if (key === 'useMfgUnlocker' && !unlockerRelevant()) return ''
     }

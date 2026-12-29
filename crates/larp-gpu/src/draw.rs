@@ -15735,6 +15735,9 @@ impl State {
         }
         #[cfg(feature = "diagnostics")]
         self.trace("draw", vertices, first);
+        if crate::planes::grades() {
+            self.grade_scene(list);
+        }
         let prepared = self.prepare_for(list, false);
         let ready = prepared.is_some();
         // Zero-GS rectangle pipelines expand counts `3 -> 6` directly into a
@@ -15906,6 +15909,21 @@ impl State {
         true
     }
 
+    /// RenoDX HDR: before the title lays its interface over the scene, the
+    /// scene is graded (`crate::planes`); then what the draw needs is set anew.
+    #[cold]
+    fn grade_scene(&mut self, list: &HostList) {
+        let [record] = self.target_views.as_slice() else { return };
+        if self.depth_view.is_some() {
+            return;
+        }
+        let Some(p) = Self::direct_pipeline(self.pipeline as This, false) else { return };
+        let hashes = p.stages.iter().map(|s| s.shader.hash.as_str());
+        if crate::planes::grade_scene(list, record.resource, record.desc().as_ref(), hashes) {
+            self.after_foreign(list);
+        }
+    }
+
     pub(crate) fn draw_indexed(
         &mut self,
         list: &HostList,
@@ -15920,6 +15938,9 @@ impl State {
         }
         #[cfg(feature = "diagnostics")]
         self.trace("indexed", indices, first);
+        if crate::planes::grades() {
+            self.grade_scene(list);
+        }
         let draw = resolve_indexed(self.topology, || {
             Self::direct_pipeline(self.pipeline as This, false).map(|p| (p, p.rects))
         });

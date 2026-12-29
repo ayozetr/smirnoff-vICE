@@ -1059,7 +1059,8 @@ fn dependent_rows_follow_the_preview_and_environment_pins_block_edits() {
     let hdr = Item::Option("hdr");
     select(&mut s, Tab::Display, hdr);
     assert!(s.menu.items.contains(&Some(Item::Option("gamma"))));
-    press(&mut s, CONFIRM);
+    // Off, HDR10 and RenoDX HDR: a stepper, one step to HDR10.
+    press(&mut s, RIGHT);
     assert_eq!(s.menu.selected(), Some(hdr));
     assert_eq!(s.menu.shown_index(hdr), Some(1));
     assert_eq!(change::effective(&s, option(&s, "hdr").unwrap()), Some(1.0));
@@ -1071,7 +1072,7 @@ fn dependent_rows_follow_the_preview_and_environment_pins_block_edits() {
     let v = view::build(&mut s);
     let Row::Setting(row) = &v.rows[v.selected] else { panic!() };
     assert_eq!(row.tag, Some("Environment".into()));
-    assert_eq!(row.control, Control::Fixed("On".into()));
+    assert_eq!(row.control, Control::Fixed("HDR10".into()));
     assert!(!v.info.reset && v.info.about.contains("LARP_HDR"));
     for key in [CONFIRM, LEFT, RESET] {
         press(&mut s, key);

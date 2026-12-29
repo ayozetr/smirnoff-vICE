@@ -50,6 +50,7 @@ const TITLE_CASE: Values = {
   nis: 'NIS',
   off: 'Off',
   on: 'On',
+  renodx: 'RenoDX HDR',
   boost: 'Boost',
   hardware: 'Hardware',
   native: 'Native / DLAA',
@@ -416,8 +417,9 @@ function getFieldDimState(key: string): { disabled: boolean; offHint?: string } 
     if (gen === 'fsr' || gen === 'xess') return { disabled: true, offHint: t('Only used with DLSS Frame Generation.') }
     return { disabled: true }
   }
-  if (hdrSliderFields.includes(key) && settingValue('hdr') !== 'on') {
-    return { disabled: true, offHint: t('Turn on HDR10 above to adjust this.') }
+  // HDR10 and RenoDX HDR both present in HDR and use the HDR sliders.
+  if (hdrSliderFields.includes(key) && !['on', 'renodx'].includes(settingValue('hdr'))) {
+    return { disabled: true, offHint: t('Choose HDR10 or RenoDX HDR above to adjust this.') }
   }
   return { disabled: false }
 }

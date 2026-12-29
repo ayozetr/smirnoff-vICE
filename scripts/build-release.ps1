@@ -659,7 +659,7 @@ $rootFiles = @('svice.exe', 'svice-launcher.exe', 'LICENSE', 'README.md', 'CHANG
 $subfolders = @{
     'linux' = '^((setup|run|common)\.sh|(fullscreen|discord_presence)\.py|README\.md)$'
     'scripts' = '^get-runtimes\.ps1$'
-    'licenses' = '^(Archivo-OFL|D3D12MA-(LICENSE|NOTICES)|NIS-LICENSE|VI-Ultrawide-CREDITS)\.txt$'
+    'licenses' = '^(Archivo-OFL|D3D12MA-(LICENSE|NOTICES)|NIS-LICENSE|RenoDX-LICENSE|VI-Ultrawide-CREDITS)\.txt$'
     'shader-replace' = '^[0-9a-f]{16}\.(compute|pixel|vertex|mesh)\.(dxil|views|interface|cbvs|srvs|tsrvs|tuavs)$'
 }
 $copies = [ordered]@{
@@ -677,6 +677,7 @@ $copies = [ordered]@{
     'licenses/D3D12MA-LICENSE.txt' = 'crates\larp-gpu\d3d12ma\LICENSE.txt'
     'licenses/D3D12MA-NOTICES.txt' = 'crates\larp-gpu\d3d12ma\NOTICES.txt'
     'licenses/NIS-LICENSE.txt' = 'crates\larp-gpu\src\nis\LICENSE.txt'
+    'licenses/RenoDX-LICENSE.txt' = 'third-party\renodx\LICENSE'
     'licenses/VI-Ultrawide-CREDITS.txt' = 'crates\larp-ultrawide\CREDITS.txt'
 }
 
@@ -738,6 +739,9 @@ try {
     # MIT-licensed FidelityFX SDK files (patches/README.md).
     $ffx = [IO.File]::ReadAllText((Join-Path $repo 'crates\larp-gpu\src\fgcar\FidelityFX-LICENSE.txt'))
     [IO.File]::AppendAllText($notices, "`r`n`r`n$ffx")
+    # RenoDX HDR's curve follows RenoDX's RenoDRT (MIT, crates\larp-gpu\src\planes.rs).
+    $renodx = [IO.File]::ReadAllText((Join-Path $payload 'licenses/RenoDX-LICENSE.txt'))
+    [IO.File]::AppendAllText($notices, "`r`n`r`nRenoDX`r`n`r`n$renodx")
     $nis = [IO.File]::ReadAllText((Join-Path $payload 'licenses/NIS-LICENSE.txt'))
     $nis = $nis -replace '(?m)^// ?', ''
     [IO.File]::AppendAllText($notices, "`r`n`r`nNVIDIA Image Scaling (NIS)`r`n`r`n$nis")

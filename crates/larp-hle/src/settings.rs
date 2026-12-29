@@ -409,9 +409,10 @@ fn env(s: &Setting) -> Option<(String, f64)> {
             t => s.choices.iter().find(|c| c.text.eq_ignore_ascii_case(t)).map(|c| c.value),
         },
         Target::TextureSharpness => larp_gpu::parse_texture_sharpness(&text).map(f64::from),
+        // Off, HDR10 or RenoDX HDR, by the words `larp_gpu::hdr` reads too.
+        Target::Hdr => larp_gpu::hdr::parse_mode(&text).map(|mode| f64::from(mode as u8)),
         Target::RayReconstruction
         | Target::ScreenEffect(_)
-        | Target::Hdr
         | Target::AntiLag2
         | Target::FramePacing
         | Target::AnisotropicFiltering
@@ -558,7 +559,11 @@ fn ours(def: &Setting, value: Option<f64>) {
         }
         // Borderless fullscreen by default unless windowed is chosen.
         Target::DisplayMode => larp_gpu::ask_display_mode(value.is_none_or(|v| v >= 0.5)),
-        Target::Hdr => larp_gpu::hdr::ask_hdr(value.is_some_and(|v| v >= 0.5)),
+        Target::Hdr => larp_gpu::hdr::ask(match value {
+            Some(v) if v >= 1.5 => larp_gpu::hdr::Mode::RenoDx,
+            Some(v) if v >= 0.5 => larp_gpu::hdr::Mode::Hdr10,
+            _ => larp_gpu::hdr::Mode::Off,
+        }),
         Target::HdrPaperWhite => larp_gpu::hdr::ask_paper_white(value.map(|v| v as f32)),
         Target::CrowdDensity => crate::population::set_crowd(value.map(|v| v as f32)),
         Target::TrafficDensity => crate::population::set_traffic(value.map(|v| v as f32)),
@@ -2839,6 +2844,16 @@ mod tests {
         for invalid in ["", "0", "69", "121", "90.5", "NaN", "inf"] {
             assert_eq!(parse(def, invalid), None);
         }
+    }
+
+    #[test]
+    fn hdr_reads_off_hdr10_and_renodx_by_word_or_number() {
+        let def = SETTINGS.iter().find(|d| d.target == Target::Hdr).unwrap();
+        for (text, index) in [("off", 0), ("no", 0), ("0", 0), ("on", 1), ("hdr10", 1), ("1", 1), ("renodx", 2), ("2", 2)] {
+            assert_eq!(parse(def, text), Some(Some(index)), "{text}");
+        }
+        assert_eq!(parse(def, "default"), Some(None));
+        assert_eq!(parse(def, "bright"), None);
     }
 
     #[test]

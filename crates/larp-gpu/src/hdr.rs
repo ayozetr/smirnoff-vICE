@@ -1,4 +1,6 @@
-//! HDR10 presentation (`LARP_HDR=1` or `hdr = on` in `settings.ini`): queries
+//! HDR10 presentation (`LARP_HDR` or `hdr` in `settings.ini`: `off`, `on` for
+//! HDR10, `renodx` for RenoDX HDR, HDR10 with the scene graded before the
+//! interface is laid over it, `crate::planes`): queries
 //! the host display's HDR luminance via `IDXGIOutput6::GetDesc1` for
 //! `XDisplayTryEnableHdrMode` and configures the swap chain color space
 //! (`DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020`).
@@ -25,30 +27,64 @@ const NOT_TEN_BIT: u8 = 1;
 const REFUSED: u8 = 2;
 const ACTIVE: u8 = 3;
 static SWAP_CHAIN: AtomicU8 = AtomicU8::new(PENDING);
-/// Setting override from `settings.ini` (`0` = unset, `1` = off, `2` = on).
-static HDR_ASKED: AtomicU8 = AtomicU8::new(0);
-
-/// Sets the HDR10 preference from `settings.ini` (before the first HDR query).
-pub fn ask_hdr(on: bool) {
-    HDR_ASKED.store(if on { 2 } else { 1 }, Ordering::Release);
+/// What is asked for, with the numbers `settings.ini` and `LARP_HDR` give.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Mode {
+    /// SDR.
+    Off = 0,
+    /// The title's own HDR10 picture.
+    Hdr10 = 1,
+    /// RenoDX HDR: HDR10 with the scene graded before the interface
+    /// (`crate::planes`), with the RenoDRT-style curve of RenoDX by
+    /// clshortfuse (MIT). Presented exactly as [`Mode::Hdr10`].
+    RenoDx = 2,
 }
 
-/// Whether HDR10 output was opted in via `LARP_HDR=1` or `settings.ini` (`hdr = on`).
-pub fn hdr_enabled() -> bool {
-    static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| {
-        if let Ok(v) = std::env::var("LARP_HDR") {
-            return asked_on(&v);
+/// A [`Mode`] given as text, if it is one.
+pub fn parse_mode(text: &str) -> Option<Mode> {
+    match text.trim().to_ascii_lowercase().as_str() {
+        "0" | "off" | "false" | "no" => Some(Mode::Off),
+        "1" | "on" | "hdr10" | "true" | "yes" => Some(Mode::Hdr10),
+        "2" | "renodx" => Some(Mode::RenoDx),
+        _ => None,
+    }
+}
+
+/// Setting from `settings.ini` (a [`Mode`]'s number).
+static HDR_ASKED: AtomicU8 = AtomicU8::new(Mode::Off as u8);
+
+/// Sets the HDR preference from `settings.ini` (before the first HDR query).
+pub fn ask(mode: Mode) {
+    HDR_ASKED.store(mode as u8, Ordering::Release);
+}
+
+/// The HDR output of this run: `LARP_HDR`, else `DARNER_HDR`, else
+/// `settings.ini`. Fixed at the first call.
+pub fn mode() -> Mode {
+    static MODE: OnceLock<Mode> = OnceLock::new();
+    *MODE.get_or_init(|| {
+        let var = |name| std::env::var(name).ok();
+        // A variable that is no mode stands for off, as it always has.
+        if let Some(v) = var("LARP_HDR").or_else(|| var("DARNER_HDR")) {
+            return parse_mode(&v).unwrap_or(Mode::Off);
         }
-        if let Ok(v) = std::env::var("DARNER_HDR") {
-            return asked_on(&v);
+        match HDR_ASKED.load(Ordering::Acquire) {
+            1 => Mode::Hdr10,
+            2 => Mode::RenoDx,
+            _ => Mode::Off,
         }
-        HDR_ASKED.load(Ordering::Acquire) == 2
     })
 }
 
-fn asked_on(value: &str) -> bool {
-    matches!(value.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true" | "yes")
+/// Whether the scene is graded before the interface ([`Mode::RenoDx`]).
+pub fn is_renodx() -> bool {
+    mode() == Mode::RenoDx
+}
+
+/// Whether HDR10 output is asked for, graded or not.
+pub fn hdr_enabled() -> bool {
+    mode() != Mode::Off
 }
 
 /// Whether the swap chain is currently presenting in HDR10 (PQ / BT.2020).
@@ -102,12 +138,15 @@ pub fn status() -> String {
         REFUSED => Some(NoHdr10::Refused),
         _ => display_query().err(),
     };
-    status_text(state == ACTIVE, why, paper_white())
+    status_text(state == ACTIVE, is_renodx(), why, paper_white())
 }
 
-/// The status text for HDR10 being `active`, or not for `why` (`None`: no
-/// swap chain yet).
-fn status_text(active: bool, why: Option<NoHdr10>, paper_white: f32) -> String {
+/// The status text for HDR10 being `active` (graded for RenoDX HDR or not),
+/// or not for `why` (`None`: no swap chain yet).
+fn status_text(active: bool, renodx: bool, why: Option<NoHdr10>, paper_white: f32) -> String {
+    if active && renodx {
+        return format!("Active: RenoDX HDR (paper white {paper_white:.0} nits).");
+    }
     if active {
         return format!("Active: HDR10 (paper white {paper_white:.0} nits).");
     }
@@ -318,6 +357,12 @@ fn display_query() -> Result<[f32; 3], NoHdr10> {
     })
 }
 
+/// The display's peak in nits, for RenoDX HDR's roll-off (`crate::planes`):
+/// what [`display_info`] says (`LARP_HDR_MAX_NITS` wins there), else 1000.
+pub(crate) fn peak_nits() -> f32 {
+    display_info().map_or(1000.0, |[_, max, _]| max.clamp(100.0, 10_000.0))
+}
+
 /// Configures the swap chain color space for HDR10 when HDR10 is active
 /// and the back buffer is 10-bit (`DXGI_FORMAT_R10G10B10A2_UNORM`).
 pub(crate) fn apply_swap_chain(swap_chain: &IDXGISwapChain3, format: DXGI_FORMAT) {
@@ -418,16 +463,19 @@ mod tests {
 
     #[test]
     fn hdr_status_says_why_hdr10_is_not_active() {
-        assert_eq!(status_text(true, None, 203.0), "Active: HDR10 (paper white 203 nits).");
-        assert_eq!(status_text(false, None, 203.0), "");
-        assert_eq!(status_text(false, Some(NoHdr10::NotAsked), 203.0), "");
-        for (why, says) in [
-            (NoHdr10::NoDisplay, "could not be queried"),
-            (NoHdr10::WindowsHdrOff, "was off at startup"),
-            (NoHdr10::NotTenBit, "not 10-bit"),
-            (NoHdr10::Refused, "refused HDR10"),
-        ] {
-            assert!(status_text(false, Some(why), 203.0).contains(says), "{why:?}");
+        assert_eq!(status_text(true, false, None, 203.0), "Active: HDR10 (paper white 203 nits).");
+        assert_eq!(status_text(true, true, None, 203.0), "Active: RenoDX HDR (paper white 203 nits).");
+        for renodx in [false, true] {
+            assert_eq!(status_text(false, renodx, None, 203.0), "");
+            assert_eq!(status_text(false, renodx, Some(NoHdr10::NotAsked), 203.0), "");
+            for (why, says) in [
+                (NoHdr10::NoDisplay, "could not be queried"),
+                (NoHdr10::WindowsHdrOff, "was off at startup"),
+                (NoHdr10::NotTenBit, "not 10-bit"),
+                (NoHdr10::Refused, "refused HDR10"),
+            ] {
+                assert!(status_text(false, renodx, Some(why), 203.0).contains(says), "{why:?}");
+            }
         }
     }
 
@@ -462,13 +510,50 @@ mod tests {
     }
 
     #[test]
-    fn hdr_is_asked_for_by_1_or_on() {
-        for v in ["1", "1 ", " 1", "on", "ON", "true"] {
-            assert!(asked_on(v), "{v:?} asks for HDR");
+    fn the_three_modes_are_asked_for_by_word_or_number() {
+        for v in ["1", "1 ", " 1", "on", "ON", "true", "hdr10", "HDR10"] {
+            assert_eq!(parse_mode(v), Some(Mode::Hdr10), "{v:?}");
         }
-        for v in ["", "0", " 0 ", "off", "false"] {
-            assert!(!asked_on(v), "{v:?} does not");
+        for v in ["0", " 0 ", "off", "false"] {
+            assert_eq!(parse_mode(v), Some(Mode::Off), "{v:?}");
         }
+        for v in ["2", " renodx ", "RenoDX"] {
+            assert_eq!(parse_mode(v), Some(Mode::RenoDx), "{v:?}");
+        }
+        for v in ["", "3", "bright"] {
+            assert_eq!(parse_mode(v), None, "{v:?}");
+        }
+    }
+
+    #[test]
+    fn the_variable_wins_and_both_hdr_modes_ask_for_hdr10() {
+        // `mode` is fixed at its first call: each case runs in a process of its own.
+        const CHILD: &str = "LARP_TEST_HDR_MODE";
+        let Ok(expected) = std::env::var(CHILD) else {
+            for (var, asked, expected) in [
+                (Some("off"), "2", "Off"), (Some("0"), "1", "Off"), (Some("nonsense"), "2", "Off"),
+                (Some("on"), "0", "Hdr10"), (Some("hdr10"), "2", "Hdr10"), (Some("1"), "0", "Hdr10"),
+                (Some("renodx"), "0", "RenoDx"), (Some("2"), "1", "RenoDx"),
+                (None, "0", "Off"), (None, "1", "Hdr10"), (None, "2", "RenoDx"),
+            ] {
+                let mut child = std::process::Command::new(std::env::current_exe().unwrap());
+                child
+                    .args(["--exact", "hdr::tests::the_variable_wins_and_both_hdr_modes_ask_for_hdr10"])
+                    .env(CHILD, expected)
+                    .env("LARP_TEST_HDR_ASKED", asked)
+                    .env_remove("DARNER_HDR")
+                    .env_remove("LARP_HDR");
+                if let Some(var) = var {
+                    child.env("LARP_HDR", var);
+                }
+                assert!(child.output().unwrap().status.success(), "{var:?} over {asked}: {expected}");
+            }
+            return;
+        };
+        ask(parse_mode(&std::env::var("LARP_TEST_HDR_ASKED").unwrap()).unwrap());
+        assert_eq!(format!("{:?}", mode()), expected);
+        assert_eq!(hdr_enabled(), expected != "Off");
+        assert_eq!(is_renodx(), expected == "RenoDx");
     }
 
     #[test]

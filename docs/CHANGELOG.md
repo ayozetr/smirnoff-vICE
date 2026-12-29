@@ -29,6 +29,7 @@ The fixes Vodka Continued gathered from 1.1.2 to 1.1.4 for the renderer this pro
 - Films begin black instead of green (`LARP_FILM_BLACK=0` turns this off).
 - DLSS: the plain upscale used when Ray Reconstruction misses a frame no longer turns an infinite value into a bright spot.
 - Launcher, Mods: VISE 1.2.1 (by letilav0) can be installed with one switch, as in Tequila v0.8.2. It is off by default. Turning it on downloads VISE's own release, checks its SHA-256 and puts it beside `svice.exe`; turning it off parks it again, and Remove VISE takes back the files the launcher put there. On Linux, Proton is told to load VISE's `xinput1_4.dll` while it is on.
+- **RenoDX HDR**, next to HDR10: HDR is now **Off**, **HDR10** or **RenoDX HDR** in the launcher and in F10 (`hdr = renodx` in `settings.ini`, or `LARP_HDR=renodx`). It uses the RenoDRT tone mapping of RenoDX by clshortfuse: bright highlights roll off softly and keep their colour, and shadows keep their contrast. The interface is left as it is. HDR10 stays exactly as it was, and Off is still the default. On Linux, HDR needs HDR turned on in the desktop and Proton's HDR path (for example `PROTON_ENABLE_HDR=1` with GE-Proton in a Wayland session).
 
 ## 1.3.0 - VODKA v0.9.2 base
 

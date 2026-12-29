@@ -774,6 +774,23 @@ mod tests {
     }
 
     #[test]
+    fn each_hdr_mode_is_kept_in_settings_ini_under_its_word() {
+        for mode in ["on", "renodx"] {
+            let temp = tempfile::tempdir().unwrap();
+            let loaded = save(temp.path(), &Values::from([("hdr".into(), mode.into())])).unwrap();
+            assert_eq!(loaded.get("hdr").map(String::as_str), Some(mode));
+            let text = fs::read_to_string(path(temp.path())).unwrap();
+            assert!(text.lines().any(|l| l.trim() == format!("hdr = {mode}")), "{text}");
+        }
+        // What a player may have written there by hand.
+        for (written, mode) in [("hdr10", "on"), ("1", "on"), ("true", "on"), ("RenoDX", "renodx"), ("2", "renodx"), ("0", "off")] {
+            let read = parse(&format!("[picture]\nhdr = {written}\n"));
+            assert_eq!(read.get("hdr").map(String::as_str), Some(mode), "{written}");
+        }
+        assert!(rewrite("", &Values::from([("hdr".into(), "3".into())])).is_err());
+    }
+
+    #[test]
     fn screen_effects_round_trip_through_settings_ini() {
         let temp = tempfile::tempdir().unwrap();
         let edits = Values::from([

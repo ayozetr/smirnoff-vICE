@@ -32,7 +32,10 @@ test('Play, shader preparation and driver profile require only their own validat
 })
 
 test('binary switches preserve the exact Off writes and never absorb an Auto position', () => {
-  assert.equal(titleSwitchOff.hdr, 'default')
+  // HDR has three positions: Off, HDR10 and RenoDX HDR.
+  assert.equal(titleSwitchOff.hdr, undefined)
+  assert.deepEqual(segmentedTitleControls.hdr.map(opt => [opt.value, opt.label]), [['default', 'Off'], ['on', 'HDR10'], ['renodx', 'RenoDX HDR']])
+  assert.deepEqual(segmentedTitleControls.hdr[0].matches, ['default', 'off'])
   assert.equal(titleSwitchOff.ray_reconstruction, 'off')
   assert.equal(titleSwitchOff.motion_blur, undefined)
   assert.equal(isBinarySwitchDef({ choices: ['off', 'on'] }), true)

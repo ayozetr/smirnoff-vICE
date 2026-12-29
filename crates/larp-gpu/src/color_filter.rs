@@ -1,13 +1,15 @@
 //! Live scene correction, before frame generation, frame warp and separate UI planes.
+//! The same pass grades the scene for RenoDX HDR ([`Filter::grade`], `crate::planes`).
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
 use windows::Win32::Graphics::Direct3D12::*;
-use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT;
+use windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT, DXGI_FORMAT_R10G10B10A2_UNORM};
 
 use crate::dlss::nr;
 use crate::host::{Host, HostList, transition};
+use crate::planes::Layer;
 use crate::resource::HostTexture;
 
 static REDUCTION: AtomicU8 = AtomicU8::new(0);
@@ -36,6 +38,31 @@ fn unavailable(reason: impl std::fmt::Display) {
     }
 }
 
+/// What a [`Filter`] draws, for what it says when it cannot.
+#[derive(Clone, Copy)]
+enum Use {
+    /// The colour filter (`color_filter`).
+    Colour,
+    /// RenoDX HDR's grading of the presented picture.
+    Grade,
+}
+
+impl Use {
+    fn fail(self, reason: impl std::fmt::Display) {
+        match self {
+            Self::Colour => unavailable(reason),
+            Self::Grade => crate::planes::not_graded(format_args!("{reason}")),
+        }
+    }
+
+    fn drawn(self) {
+        match self {
+            Self::Colour => UNAVAILABLE.store(false, Ordering::Relaxed),
+            Self::Grade => crate::planes::graded_at_present(),
+        }
+    }
+}
+
 /// Owned by the presenter. Each list keeps both pictures until its fence passes.
 #[derive(Default)]
 pub(crate) struct Filter {
@@ -58,15 +85,43 @@ impl Filter {
         format: DXGI_FORMAT,
     ) -> Option<Arc<HostTexture>> {
         let percent = reduction_percent();
+        let layer = (percent != 0).then(|| Layer::Corrected(f32::from(percent) / 100.0));
+        self.run(host, scene, size, format, layer, Use::Colour)
+    }
+
+    /// RenoDX HDR: the presented picture graded, where the title laid no
+    /// interface over it itself (`crate::planes::grade_at_present`). `None`
+    /// with HDR off or HDR10: then nothing is made or drawn.
+    pub(crate) fn grade(
+        &mut self,
+        host: &Host,
+        scene: &HostTexture,
+        size: [u32; 2],
+        format: DXGI_FORMAT,
+    ) -> Option<Arc<HostTexture>> {
+        let layer = (crate::planes::grade_at_present() && format == DXGI_FORMAT_R10G10B10A2_UNORM)
+            .then(|| crate::planes::grading(false));
+        self.run(host, scene, size, format, layer, Use::Grade)
+    }
+
+    fn run(
+        &mut self,
+        host: &Host,
+        scene: &HostTexture,
+        size: [u32; 2],
+        format: DXGI_FORMAT,
+        layer: Option<Layer>,
+        what: Use,
+    ) -> Option<Arc<HostTexture>> {
         if self.fence.is_none() {
-            if percent == 0 {
+            if layer.is_none() {
                 return None;
             }
             // SAFETY: a fence for our own lists on the graphics queue.
             match unsafe { host.device.CreateFence(0, D3D12_FENCE_FLAG_NONE) } {
                 Ok(fence) => self.fence = Some(fence),
                 Err(error) => {
-                    unavailable(error);
+                    what.fail(error);
                     return None;
                 }
             }
@@ -79,12 +134,12 @@ impl Filter {
                 "colour filter: device removed while checking the submission fence"
             ));
         }
-        if percent == 0 {
+        let Some(layer) = layer else {
             if finished >= self.sent {
                 *self = Self::default();
             }
             return None;
-        }
+        };
         // Release every completed recording, even when a shallower queue
         // means some slots will never be chosen again after a resize.
         for (work, sent) in &mut self.lists {
@@ -100,7 +155,7 @@ impl Filter {
             .filter(|p| nr::valid_surface(&desc, size, format, *p))
         else {
             self.output = None;
-            unavailable("unsupported scene format or dimensions");
+            what.fail("unsupported scene format or dimensions");
             return None;
         };
         let index = match self.lists.iter().position(|(_, sent)| *sent == 0) {
@@ -111,7 +166,7 @@ impl Filter {
                     self.lists.len() - 1
                 }
                 Err(error) => {
-                    unavailable(error);
+                    what.fail(error);
                     return None;
                 }
             },
@@ -125,7 +180,8 @@ impl Filter {
             format,
             kind.view,
             &mut self.output,
-            percent,
+            layer,
+            what,
         )?;
         // Like NR, read after the title's compute work and before it reuses the picture.
         if let Err(error) = host.run_own_over_picture(&work.list, fence, self.sent + 1) {
@@ -135,7 +191,7 @@ impl Filter {
         }
         self.sent += 1;
         *sent = self.sent;
-        UNAVAILABLE.store(false, Ordering::Relaxed);
+        what.drawn();
         Some(target)
     }
 }
@@ -148,7 +204,8 @@ fn record(
     format: DXGI_FORMAT,
     view: DXGI_FORMAT,
     output: &mut Option<Arc<HostTexture>>,
-    percent: u8,
+    layer: Layer,
+    what: Use,
 ) -> Option<Arc<HostTexture>> {
     if output.is_none() {
         let target = match nr::texture(
@@ -160,7 +217,7 @@ fn record(
         ) {
             Ok(target) => target,
             Err(error) => {
-                unavailable(error);
+                what.fail(error);
                 return None;
             }
         };
@@ -192,14 +249,14 @@ fn record(
         format,
         &scene.texture,
         view,
-        crate::planes::Layer::Corrected(f32::from(percent) / 100.0),
+        layer,
     );
     // SAFETY: the list is still open and the pass leaves the target in RENDER_TARGET.
     unsafe { list.ResourceBarrier(&[transition(&target.texture, render, common)]) };
     crate::barriers::record_textures(list, &unread);
     work.close();
     if !drawn {
-        unavailable("scene draw could not be recorded");
+        what.fail("scene draw could not be recorded");
         return None;
     }
     work.hold(Box::new((

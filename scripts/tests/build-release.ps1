@@ -58,6 +58,8 @@ try {
     Set-FixtureFile 'crates/larp-gpu/src/nis/LICENSE.txt' $nisLicense
     $ffxLicense = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '../../crates/larp-gpu/src/fgcar/FidelityFX-LICENSE.txt'))
     Set-FixtureFile 'crates/larp-gpu/src/fgcar/FidelityFX-LICENSE.txt' $ffxLicense
+    $renodxLicense = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '../../third-party/renodx/LICENSE'))
+    Set-FixtureFile 'third-party/renodx/LICENSE' $renodxLicense
     # The FidelityFX SDK file list a fresh build reads from larp-gpu's build.rs, and a
     # stand-in for scripts/fetch-ffx.ps1 that fills stock/ offline and records each run.
     Set-FixtureFile 'crates/larp-gpu/build.rs' @'
@@ -445,10 +447,15 @@ public class ManifestFixture {
         try {
             if ($reader.ReadToEnd() -cne $nisLicense) { throw 'Changed standalone NIS license.' }
         } finally { $reader.Dispose() }
+        $reader = [IO.StreamReader]::new($archive.GetEntry('licenses/RenoDX-LICENSE.txt').Open())
+        try {
+            if ($reader.ReadToEnd() -cne $renodxLicense) { throw 'Changed standalone RenoDX license.' }
+        } finally { $reader.Dispose() }
         $reader = [IO.StreamReader]::new($archive.GetEntry('licenses/D3D12MA-NOTICES.txt').Open())
         try {
             $notices = $reader.ReadToEnd()
             if (!$notices.StartsWith('fixture') -or !$notices.Contains($archivoLicense) -or !$notices.Contains($ffxLicense) -or
+                !$notices.Contains($renodxLicense) -or
                 !$notices.Contains('NVIDIA Image Scaling (NIS)') -or
                 !$notices.EndsWith(($nisLicense -replace '(?m)^// ?', ''))) { throw 'Missing legacy updater notices.' }
         } finally { $reader.Dispose() }
@@ -525,6 +532,7 @@ public class ManifestFixture {
     if ($LASTEXITCODE -or 'svice/svice-launcher' -notin $entries -or
         'svice/licenses/Archivo-OFL.txt' -notin $entries -or
         'svice/licenses/NIS-LICENSE.txt' -notin $entries -or
+        'svice/licenses/RenoDX-LICENSE.txt' -notin $entries -or
         @($entries -like '*launcher*').Count -ne 1 -or
         # linux/fullscreen.py and linux/discord_presence.py are the only scripts
         # the package ships (run.sh starts them).

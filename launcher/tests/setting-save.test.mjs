@@ -333,10 +333,13 @@ test('the save confirmation names the selected default option', () => {
   }
 })
 
-test('switching HDR off confirms Off, the label of the switch position', () => {
-  const app = launcher(nvidia, { hdr: 'on' })
-  app.saveTitleSetting('hdr', titleSwitchOff.hdr)
-  assert.deepEqual(app.flashes, ['HDR: Off'])
+test('switching HDR off confirms Off, and each HDR mode its own label', () => {
+  for (const [value, label] of [['default', 'Off'], ['on', 'HDR10'], ['renodx', 'RenoDX HDR']]) {
+    const app = launcher(nvidia, { hdr: value === 'default' ? 'on' : 'default' })
+    app.saveTitleSetting('hdr', value)
+    assert.deepEqual(app.flashes, ['HDR: ' + label])
+  }
+  assert.equal(titleSwitchOff.hdr, undefined)
 })
 
 test('HDR controls remain gated and use the runtime choices in the split renderer', () => {
@@ -352,9 +355,9 @@ test('HDR controls remain gated and use the runtime choices in the split rendere
     ['hdr_paper_white', ['80', '200', '400'], '200 nits'],
   ]) {
     app.definitions.set(key, { choices, defaultDetail: choices[1] })
-    for (const hdr of ['default', 'off', 'on']) {
+    for (const hdr of ['default', 'off', 'on', 'renodx']) {
       app.values.hdr = hdr
-      assert.equal(app.getFieldDimState(key).disabled, hdr !== 'on', `${key}: ${hdr}`)
+      assert.equal(app.getFieldDimState(key).disabled, !['on', 'renodx'].includes(hdr), `${key}: ${hdr}`)
     }
     assert.equal(app.formatSliderReadout(key, choices[1]).text, expected)
     const reset = app.formatSliderReadout(key, 'default')

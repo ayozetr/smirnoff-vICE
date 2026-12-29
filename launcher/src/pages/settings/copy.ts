@@ -176,7 +176,7 @@ export const settingCopy: Record<string, SettingCopy> = {
     impact: { Latency: 1 },
   },
   gamma: { label: 'Gamma', description: 'Adjusts mid-tone brightness in SDR. Higher values look darker.' },
-  hdr: { label: 'HDR', description: 'Turn on HDR in Windows display settings first.' },
+  hdr: { label: 'HDR', description: "HDR10 is the game's own HDR picture. RenoDX HDR rolls bright highlights off softly, keeps their colour and protects contrast in the shadows. Turn on HDR in your display settings first." },
   hdr_peak_brightness: {
     label: 'Peak brightness',
     description: 'Set to your display’s maximum brightness. Too high clips highlights to white.',

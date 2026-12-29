@@ -193,6 +193,94 @@ fn color_filter_sdr_and_hdr10_pixels() -> windows::core::Result<()> {
             }
             assert_eq!(pixel(source, Layer::Overlay, hdr)?, overlay);
         }
+
+        // RenoDX HDR's grading, of the linear scene and of the PQ picture,
+        // against the curve worked out here.
+        let (white, peak) = (150.0f32, 1000.0f32);
+        let pq = |nits: f64| crate::hdr::pq_encode(nits) as f32;
+        for linear in [true, false] {
+            let luminance = if linear { ACESCG } else { BT2020 };
+            for nits in [
+                [0.0, 0.0, 0.0],
+                [5.0, 5.0, 5.0],
+                [20.0, 12.0, 6.0],
+                [100.0, 80.0, 40.0],
+                [150.0, 150.0, 150.0],
+                [600.0, 300.0, 100.0],
+                [3000.0, 2500.0, 2000.0],
+                [9000.0, 9000.0, 9000.0],
+            ] {
+                let source = if linear {
+                    [nits[0] as f32, nits[1] as f32, nits[2] as f32, 1.0]
+                } else {
+                    [pq(nits[0]), pq(nits[1]), pq(nits[2]), 1.0]
+                };
+                let layer = Layer::Graded { linear, white, peak };
+                let got = pixel(source, layer, true)?;
+                let wanted = as_renodx(nits, luminance, white.into(), peak.into());
+                for channel in 0..3 {
+                    if linear {
+                        let (got, wanted) = (f64::from(got[channel]), wanted[channel]);
+                        assert!((got - wanted).abs() <= wanted * 2e-3 + 1e-3, "{nits:?} {channel}: {got}, not {wanted}");
+                    } else {
+                        let wanted = pq(wanted[channel]);
+                        assert!((got[channel] - wanted).abs() < 1e-3, "{nits:?} {channel}: {}, not {wanted}", got[channel]);
+                    }
+                    assert!(wanted[channel] <= f64::from(peak) * 1.0001, "{nits:?}: brighter than the display");
+                }
+                assert_eq!(got[3], 1.0, "the alpha stays");
+                let y: f64 = nits.iter().zip(luminance).map(|(n, l)| n * l).sum();
+                if (0.18..=1.0).contains(&(y / f64::from(white))) {
+                    for channel in 0..3 {
+                        assert!((got[channel] - source[channel]).abs() <= source[channel] * 2e-3 + 1e-3, "{nits:?} moved");
+                    }
+                }
+            }
+        }
     }
     Ok(())
+}
+
+const BT2020: [f64; 3] = [0.2627, 0.6780, 0.0593];
+const ACESCG: [f64; 3] = [0.2722287, 0.6740818, 0.0536895];
+
+/// `renodx` of the shader, in nits: what the pass is held to.
+fn as_renodx(nits: [f64; 3], luminance: [f64; 3], white: f64, peak: f64) -> [f64; 3] {
+    let white = white.max(80.0);
+    let norm = nits.map(|n| n.clamp(0.0, 65504.0) / white);
+    let y: f64 = norm.iter().zip(luminance).map(|(n, l)| n * l).sum();
+    let ratio = peak.max(white * 2.0) / white;
+    let toe = if y < 0.18 { 0.18 * (y / 0.18).max(0.0).powf(1.04) } else { y };
+    let out = if toe <= 1.0 { toe } else { 1.0 + (ratio - 1.0) * (1.0 - (-(toe - 1.0) / (ratio - 1.0).max(0.25)).exp()) };
+    let t = ((y - ratio * 0.7) / (ratio * 0.45)).clamp(0.0, 1.0);
+    let blowout = t * t * (3.0 - 2.0 * t) * 0.15;
+    norm.map(|n| {
+        let kept = n * out / y.max(1e-6);
+        (kept + (out - kept) * blowout).clamp(0.0, ratio) * white
+    })
+}
+
+#[test]
+fn a_picture_with_the_titles_interface_in_it_is_not_graded_again() {
+    assert!(bare(0, 0) && bare(1000, 0), "never a composite");
+    assert!(!bare(0, 1), "recorded before the first present");
+    for behind in 0..=COMPOSITE_HOLDS {
+        assert!(!bare(100 + behind, 101), "{behind}");
+    }
+    assert!(bare(101 + COMPOSITE_HOLDS, 101), "the interface is a plane again");
+    assert!(!bare(99, 101), "recorded ahead of the present");
+}
+
+#[test]
+fn the_grading_curve_keeps_the_middle_and_stays_under_the_peak() {
+    for linear in [false, true] {
+        let luminance = if linear { ACESCG } else { BT2020 };
+        let middle = as_renodx([100.0, 80.0, 40.0], luminance, 150.0, 1000.0);
+        for (got, was) in middle.into_iter().zip([100.0, 80.0, 40.0]) {
+            assert!((got - was).abs() < 1e-9, "{got} {was}");
+        }
+        let bright = as_renodx([20000.0; 3], luminance, 150.0, 1000.0);
+        assert!(bright.iter().all(|&n| n <= 1000.0 && n > 800.0), "{bright:?}");
+        assert_eq!(as_renodx([0.0; 3], luminance, 150.0, 1000.0), [0.0; 3]);
+    }
 }

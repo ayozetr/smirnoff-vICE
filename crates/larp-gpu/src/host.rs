@@ -22872,6 +22872,8 @@ struct Presenter {
     /// again once that one has finished).
     ahead: Vec<(HostList, u64)>,
     filter: crate::color_filter::Filter,
+    /// RenoDX HDR's grading of a picture with no interface in it yet.
+    grade: crate::color_filter::Filter,
     hwnd: HWND,
     meter: Meter,
 }
@@ -23761,6 +23763,7 @@ impl Host {
                 Ok(()) => {
                     (p.width, p.height, p.format) = (width, height, format);
                     p.filter.resize();
+                    p.grade.resize();
                     let was = SWAPCHAIN_SIZE.swap(
                         (u64::from(width) << 32) | u64::from(height),
                         Ordering::AcqRel,
@@ -23793,8 +23796,12 @@ impl Host {
         // Select one scene for generation, both warp paths, readbacks and direct
         // presentation. The title keeps its unmodified image and temporal history.
         let enhanced = crate::dlss::nr::present(self, shown, size, format);
-        let corrected = p.filter.present(self, enhanced.as_deref().unwrap_or(shown), size, format);
-        let selected = corrected.or(enhanced);
+        // RenoDX HDR's grading of a scene with no interface in it yet (the
+        // title's own composite was graded in its list, `crate::planes`).
+        let graded = p.grade.grade(self, enhanced.as_deref().unwrap_or(shown), size, format);
+        let scene = graded.or(enhanced);
+        let corrected = p.filter.present(self, scene.as_deref().unwrap_or(shown), size, format);
+        let selected = corrected.or(scene);
         let shown = selected.as_deref().unwrap_or(shown);
         let texture = &shown.texture;
         // Frame generation shows the frame itself, behind the frames it
@@ -24190,6 +24197,7 @@ impl Host {
                 copy,
                 ahead: Vec::new(),
                 filter: Default::default(),
+                grade: Default::default(),
                 hwnd,
                 meter: Meter::new(),
             })

@@ -118,7 +118,8 @@ pub enum Target {
     /// How the presentation window is shown (`larp_gpu::ask_display_mode`):
     /// 0 windowed, 1 borderless fullscreen (default; Alt+Enter toggles).
     DisplayMode,
-    /// HDR10 output (`larp_gpu::hdr::ask_hdr`): 0 off (SDR), 1 on (HDR10).
+    /// HDR output (`larp_gpu::hdr::ask`): 0 off (SDR), 1 on (HDR10), 2 RenoDX
+    /// HDR (HDR10 with a grading of the scene before the interface).
     Hdr,
     /// Nits the title's interface planes and the layer's overlays are
     /// shown at on an HDR10 output (`larp_gpu::hdr::ask_paper_white`).
@@ -679,7 +680,14 @@ impl Setting {
     /// Shared by settings.ini readers in the launcher and runtime. Aliases
     /// resolve only to declared choices, never an arbitrary virtual key.
     pub fn choice_index(&self, value: &str) -> Option<usize> {
-        let value = if matches!(self.target, Target::PanelKey(_)) {
+        let value = if self.target == Target::Hdr {
+            // `hdr10` and the usual words of a switch.
+            match value.trim().to_ascii_lowercase().as_str() {
+                "hdr10" | "true" | "yes" => "on",
+                "false" | "no" => "off",
+                _ => value.trim(),
+            }
+        } else if matches!(self.target, Target::PanelKey(_)) {
             match value.to_ascii_lowercase().as_str() {
                 "none" | "disabled" => "off",
                 "ins" => "insert",
@@ -985,10 +993,10 @@ pub const SETTINGS: &[Setting] = &[
     Setting {
         key: "hdr",
         page: Page::Picture,
-        label: "HDR10",
-        about: "HDR10 output (BT.2020 PQ). Requires Windows HDR turned on for your display; falls back cleanly to SDR otherwise.",
+        label: "HDR",
+        about: "HDR10: the game's own picture. RenoDX HDR: softer highlights that keep their colour, deeper shadows. Needs HDR on in your display, else SDR.",
         target: Target::Hdr,
-        choices: &[c("off", 0.0), c("on", 1.0)],
+        choices: &[c("off", 0.0), c("on", 1.0), c("renodx", 2.0)],
         when: When::Start("the title queries HDR capability once at startup"),
         env: Some("LARP_HDR"),
     },
@@ -3203,6 +3211,25 @@ mod tests {
         let hdr = SETTINGS.iter().position(|s| s.key == "hdr").unwrap();
         let keys: Vec<_> = SETTINGS[hdr + 1..hdr + 5].iter().map(|s| s.key).collect();
         assert_eq!(keys, ["hdr_peak_brightness", "hdr_black_level", "hdr_brightness", "hdr_paper_white"]);
+    }
+
+    #[test]
+    fn hdr_is_off_hdr10_or_renodx() {
+        let def = SETTINGS.iter().find(|s| s.key == "hdr").unwrap();
+        let choices: Vec<_> = def.choices.iter().map(|c| (c.text, c.value)).collect();
+        assert_eq!(choices, [("off", 0.0), ("on", 1.0), ("renodx", 2.0)]);
+        assert_eq!(def.target.layer_default(), Some("off"));
+        assert_eq!(def.env, Some("LARP_HDR"));
+        assert!(lines(def.about, 74) <= 2, "{}", def.about);
+        for (word, choice) in [
+            ("hdr10", "on"), (" HDR10 ", "on"), ("true", "on"), ("1", "on"), ("on", "on"),
+            ("no", "off"), ("0", "off"), ("renodx", "renodx"), ("RenoDX", "renodx"), ("2", "renodx"),
+        ] {
+            assert_eq!(def.choice_index(word).map(|i| def.choices[i].text), Some(choice), "{word}");
+        }
+        assert_eq!(def.choice_index("3"), None);
+        let other = SETTINGS.iter().find(|s| s.key == "reflex").unwrap();
+        assert_eq!(other.choice_index("hdr10"), None);
     }
 
     #[test]

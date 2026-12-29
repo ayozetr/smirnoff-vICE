@@ -506,7 +506,8 @@ options! {
     }
     BRIGHTNESS("Brightness and HDR") {
         "gamma" => row("Gamma", "Higher values look darker.").slider().when(|v| v("hdr") == 0.0),
-        "hdr" => row("HDR", "Turn on HDR in the Windows display settings first."),
+        "hdr" => row("HDR",
+            "HDR10 is the game's own picture. RenoDX HDR softens bright highlights and keeps their colour. Turn on HDR in the display settings first."),
         "hdr_peak_brightness" => row("Peak brightness",
             "Set this to your display's maximum brightness. Too high can turn highlights plain white.")
             .slider().when(|v| v("hdr") > 0.0),
@@ -737,6 +738,8 @@ pub(super) fn choice(key: &str, text: &'static str) -> Cow<'static, str> {
         ("panel_position", "bottom-left") => "Bottom left",
         ("panel_position", "bottom-right") => "Bottom right",
         ("upscaler", "off") => "TAAU",
+        ("hdr", "on") => "HDR10",
+        ("hdr", "renodx") => "RenoDX HDR",
         ("upscaler_sharpening", "1") => "1.0",
         ("texture_detail", "1 level down") => "Half",
         ("texture_detail", "2 levels down") => "Quarter",

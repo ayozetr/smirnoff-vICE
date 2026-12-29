@@ -796,7 +796,7 @@ export const friendlyDescriptions: Record<string, string> = {
   first_person_fov: 'Wider or narrower camera view in first person.',
   rain_fix: 'Overrides Rain Fix live in game (Auto follows launcher).',
   display_mode: 'Press Alt+Enter to switch between windowed and borderless.',
-  hdr: 'Turn on HDR in your display settings first.',
+  hdr: "HDR10 is the game's own HDR picture. RenoDX HDR rolls bright highlights off softly, keeps their colour and protects contrast in the shadows. Turn on HDR in your display settings first.",
   hdr_peak_brightness: 'Set this to the peak brightness of your display.',
   hdr_black_level: 'Lower for deeper blacks, raise if shadows look crushed.',
   hdr_brightness: 'Overall brightness of the picture in HDR.',
@@ -877,7 +877,6 @@ export interface SegmentedOption {
 // These settings present "default" and "off" as one position.
 // Keep their distinct write values. Other off/on definitions also expose Auto.
 export const titleSwitchOff: Partial<Record<string, string>> = {
-  hdr: 'default',
   first_person: 'off',
   ray_reconstruction: 'off',
   raw_reflections: 'off',
@@ -900,6 +899,11 @@ const stickCurveOptions: SegmentedOption[] = [
 export const segmentedTitleControls: Record<string, SegmentedOption[]> = {
   left_stick_curve: stickCurveOptions,
   right_stick_curve: stickCurveOptions,
+  hdr: [
+    { value: 'default', label: 'Off', matches: ['default', 'off'] },
+    { value: 'on', label: 'HDR10', title: "The game's own HDR picture (BT.2020 PQ)." },
+    { value: 'renodx', label: 'RenoDX HDR', title: "HDR10 with RenoDX's tone mapping of the scene: softer highlights that keep their colour, and shadows that keep their contrast. The interface stays as it is." },
+  ],
   display_mode: [
     { value: 'default', label: 'Borderless', matches: ['default', 'borderless'] },
     { value: 'windowed', label: 'Windowed' },
