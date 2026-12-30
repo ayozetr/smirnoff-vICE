@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.0 - Vodka Continued 1.1.4 and Tequila v0.8.2
 
 The fixes Vodka Continued gathered from 1.1.2 to 1.1.4 for the renderer this project uses, and Classic fixes from Tequila up to v0.8.2. Their new native renderer, path tracing and multiplayer are left out.
 
